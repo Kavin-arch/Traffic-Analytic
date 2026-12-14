@@ -1,0 +1,15 @@
+.env
+.next/
+node_modules/
+out/
+coverage/
+dist/
+__pycache__/
+.venv/
+*.py[cod]
+*.log
+*.out
+*.test
+bin/
+data/
+models/
