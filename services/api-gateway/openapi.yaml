@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: Traffic Analytics Gateway
+  version: 0.1.0
+  description: Initial contract for the Phase 1 health endpoint.
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Check gateway liveness
+      description: Public process liveness check; returns no traffic or user data.
+      tags:
+        - System
+      responses:
+        '200':
+          description: The gateway process is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  service:
+                    type: string
+                    const: api-gateway
+                required:
+                  - status
+                  - service
+        '500':
+          description: The gateway encountered an unexpected server error.
