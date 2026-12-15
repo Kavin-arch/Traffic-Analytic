@@ -75,6 +75,19 @@ services:
     environment:
       API_PORT: 8080
       GIN_MODE: release
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-traffic}
+      POSTGRES_USER: ${POSTGRES_USER:-traffic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traffic_dev_only}
+      REDIS_ADDR: redis:6379
+      JWT_SECRET: ${JWT_SECRET:-local_dev_jwt_secret_change_this_value_now}
+      API_BOOTSTRAP_ADMIN_USERNAME: ${API_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      API_BOOTSTRAP_ADMIN_PASSWORD: ${API_BOOTSTRAP_ADMIN_PASSWORD:-admin_dev_only_change_me}
+      API_BOOTSTRAP_ADMIN_EMAIL: ${API_BOOTSTRAP_ADMIN_EMAIL:-admin@local.invalid}
+      ML_SERVICE_URL: http://ml-service:8000
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
     ports:
       - "${API_PORT:-8080}:8080"
     healthcheck:
@@ -82,6 +95,11 @@ services:
       interval: 15s
       timeout: 3s
       retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   web:
     build:

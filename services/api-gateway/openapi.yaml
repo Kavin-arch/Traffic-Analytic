@@ -1,32 +1,127 @@
 openapi: 3.1.0
 info:
   title: Traffic Analytics Gateway
-  version: 0.1.0
-  description: Initial contract for the Phase 1 health endpoint.
+  version: 0.5.0
+  description: REST, authentication, and WebSocket contract for traffic operations.
+servers:
+  - url: http://localhost:8080
 paths:
   /api/health:
     get:
       operationId: getHealth
-      summary: Check gateway liveness
-      description: Public process liveness check; returns no traffic or user data.
-      tags:
-        - System
+      summary: Check API liveness
       responses:
-        '200':
-          description: The gateway process is running.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    const: ok
-                  service:
-                    type: string
-                    const: api-gateway
-                required:
-                  - status
-                  - service
-        '500':
-          description: The gateway encountered an unexpected server error.
+        '200': { description: API process is running }
+  /api/health/ready:
+    get:
+      operationId: getReadiness
+      summary: Check PostgreSQL and Redis availability
+      responses:
+        '200': { description: Dependencies are ready }
+        '503': { description: A required dependency is unavailable }
+  /api/auth/token:
+    post:
+      operationId: createAccessToken
+      summary: Exchange username and password for a role-scoped JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200': { description: Bearer access token }
+        '401': { description: Invalid credentials }
+  /api/roads:
+    get:
+      operationId: listRoads
+      summary: List imported road segments
+      parameters:
+        - { name: city, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Road segments with GeoJSON geometry }
+  /api/traffic/latest:
+    get:
+      operationId: getLatestTraffic
+      summary: Get the latest traffic observation per road
+      parameters:
+        - { name: road_id, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Latest road-level observations }
+  /api/traffic/history:
+    get:
+      operationId: getTrafficHistory
+      summary: Get traffic observations for a road and optional RFC3339 time range
+      parameters:
+        - { name: road_id, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Historical traffic events }
+        '400': { description: Invalid time range }
+  /api/alerts:
+    get:
+      operationId: listAlerts
+      summary: List congestion and operational alerts
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Alert records }
+  /api/alerts/{id}/acknowledge:
+    post:
+      operationId: acknowledgeAlert
+      summary: Acknowledge an open alert (operator or admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Alert acknowledged }
+        '401': { description: Missing or invalid token }
+        '403': { description: Role is not permitted }
+  /api/alerts/{id}/resolve:
+    post:
+      operationId: resolveAlert
+      summary: Resolve an open or acknowledged alert (operator or admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Alert resolved }
+  /api/predictions:
+    get:
+      operationId: listPredictions
+      summary: List persisted congestion predictions
+      parameters:
+        - { name: road_id, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Model forecasts }
+  /api/ml/train:
+    post:
+      operationId: trainModel
+      summary: Train and evaluate the congestion model (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Training metadata and evaluation metrics }
+        '403': { description: Admin role required }
+        '502': { description: ML service is unavailable }
+  /api/ws:
+    get:
+      operationId: liveTrafficWebsocket
+      summary: WebSocket endpoint streaming traffic.processed and traffic.alerts events
+      responses:
+        '101': { description: WebSocket upgrade accepted }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,6 +1,6 @@
 # Real-Time Traffic Analytics
 
-Phase 4 foundation for a modular traffic analytics platform. The compose stack provides TimescaleDB, Redis, MinIO, a Go/Gin API health service, and a Next.js App Router shell. Optional phases provide OSM/SUMO simulation, Kafka and Spark streaming, and an XGBoost/FastAPI congestion prediction service.
+Phase 5 foundation for a modular traffic analytics platform. The stack provides TimescaleDB, Redis, MinIO, a Go/Gin API, and a Next.js App Router shell. Optional phases provide OSM/SUMO simulation, Kafka/Spark streaming, and XGBoost/FastAPI congestion prediction.
 
 ## Start locally
 
@@ -63,6 +63,10 @@ docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service pyth
 ```
 
 Training metrics, prediction persistence, model storage, and internal API details are in [the ML service guide](services/ml-service/README.md).
+
+## Phase 5 API gateway
+
+The Go API now exposes roads, latest/history traffic, alerts, and predictions; JWT login with role checks; alert acknowledgment/resolution; an admin-only training proxy; and a WebSocket for Kafka processed/alert events. Compose bootstraps a development admin using the `API_BOOTSTRAP_ADMIN_*` values in `.env`. Change these and `JWT_SECRET` before deployment. Read routes are public; mutation and model training routes require a bearer token. See [the gateway guide](services/api-gateway/README.md) and [OpenAPI contract](services/api-gateway/openapi.yaml).
 
 ## Current API
 
