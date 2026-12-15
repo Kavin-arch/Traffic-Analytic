@@ -1,4 +1,4 @@
-FROM ghcr.io/eclipse-sumo/sumo:1.29.0
+FROM ghcr.io/eclipse-sumo/sumo:1.28.0
 
 ENV SUMO_HOME=/usr/share/sumo \
     PYTHONUNBUFFERED=1 \
