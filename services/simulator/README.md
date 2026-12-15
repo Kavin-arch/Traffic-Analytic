@@ -7,11 +7,11 @@ This service uses OpenStreetMap for road geometry and metadata, converts a bound
 The service is behind the `phase2` profile, so a regular Phase 1 `docker compose up` does not make network calls or start a simulation.
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator osm-import
-docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator simulate
-docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator weather-current
-docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator weather-history --start 2026-12-01 --end 2026-12-07
-docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator load-history /imports/traffic.csv
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator osm-import
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator simulate
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator weather-current
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator weather-history --start 2026-12-01 --end 2026-12-07
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator load-history /imports/traffic.csv
 ```
 
 The first command downloads OSM only when there is no fresh cached extract, converts it with `netconvert`, and upserts road segments into PostgreSQL. It requires the database to be healthy. You can supply an existing `.osm` or `.osm.xml` file with `osm-import --source /imports/region.osm.xml`. Put local input files under the repository's `data/imports/` directory; Compose mounts it read-only at `/imports`.

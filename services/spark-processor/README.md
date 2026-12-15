@@ -7,13 +7,13 @@ This Phase 3 service bridges the Phase 2 JSONL outbox into Kafka and runs Spark 
 From the repository root, start Spark with its dependencies. Compose starts the Kafka broker, waits until it is healthy, creates the configured topics, and waits for PostgreSQL:
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile phase3 up -d spark-processor
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase3 up -d spark-processor
 ```
 
 Publish the simulator outbox to Kafka:
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile phase3 run --rm --entrypoint python spark-processor /app/publisher.py
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase3 run --rm --entrypoint python spark-processor /app/publisher.py
 ```
 
 The publisher reads `/data/outbox/traffic.raw.jsonl` from the shared simulator volume and sends each valid JSON record to `traffic.raw`. It may be run after additional simulation or history loads; it currently replays the complete outbox on each invocation. The validation database sink ignores duplicate `(event_id, timestamp)` keys, and the aggregation stream deduplicates those same keys within its two-minute event-time watermark.

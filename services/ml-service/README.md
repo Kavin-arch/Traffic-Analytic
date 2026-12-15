@@ -7,20 +7,20 @@ FastAPI serves internal training and inference operations. XGBoost estimates nex
 From the repository root, start the optional Phase 4 service. Compose also starts the Phase 3 Kafka broker/topic initializer and PostgreSQL dependencies:
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile phase4 up -d ml-service
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase4 up -d ml-service
 ```
 
 Train after Phase 3 has written enough aggregates (the service requires 20 consecutive same-road aggregate pairs):
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import train_model; print(train_model())"
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import train_model; print(train_model())"
 ```
 
 Run inference for all roads with recent aggregates, or pass a road ID:
 
 ```powershell
-docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import predict; print(predict())"
-docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import predict; print(predict('osm-way-123'))"
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import predict; print(predict())"
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import predict; print(predict('osm-way-123'))"
 ```
 
 FastAPI exposes `GET /health`, `GET /model`, `POST /train`, and `POST /predict?road_id=...` on the internal Compose network at `http://ml-service:8000`. It is not published on a host port. Inference only considers road aggregates within five event-time minutes of the latest aggregate in the database. Prediction responses are written to `congestion_predictions` and Kafka topic `traffic.predictions`. Model and metadata artifacts persist in the `ml-models` Docker volume.
