@@ -43,12 +43,16 @@ def aggregate_history():
 def latest_aggregates(road_id: str | None = None):
     import pandas as pd
 
-    sql = """SELECT DISTINCT ON (road_id) road_id, time_window_start, time_window_end,
+    sql = """WITH latest_time AS (
+                 SELECT MAX(time_window_start) AS value FROM traffic_aggregates
+              )
+              SELECT DISTINCT ON (road_id) road_id, time_window_start, time_window_end,
                      average_speed, total_vehicle_count, traffic_density
-              FROM traffic_aggregates"""
+              FROM traffic_aggregates
+              WHERE time_window_start >= (SELECT value - INTERVAL '5 minutes' FROM latest_time)"""
     params = None
     if road_id:
-        sql += " WHERE road_id = %s"
+        sql += " AND road_id = %s"
         params = (road_id,)
     sql += " ORDER BY road_id, time_window_start DESC"
     with connection() as conn:

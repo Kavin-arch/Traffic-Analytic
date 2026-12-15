@@ -23,6 +23,6 @@ docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service pyth
 docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import predict; print(predict('osm-way-123'))"
 ```
 
-FastAPI exposes `GET /health`, `GET /model`, `POST /train`, and `POST /predict?road_id=...` on the internal Compose network at `http://ml-service:8000`. It is not published on a host port. Prediction responses are written to `congestion_predictions` and Kafka topic `traffic.predictions`. Model and metadata artifacts persist in the `ml-models` Docker volume.
+FastAPI exposes `GET /health`, `GET /model`, `POST /train`, and `POST /predict?road_id=...` on the internal Compose network at `http://ml-service:8000`. It is not published on a host port. Inference only considers road aggregates within five event-time minutes of the latest aggregate in the database. Prediction responses are written to `congestion_predictions` and Kafka topic `traffic.predictions`. Model and metadata artifacts persist in the `ml-models` Docker volume.
 
 The training target is the next observed same-road aggregate beginning within 90 seconds of the current window end. Prediction timestamps estimate one minute beyond the latest aggregate window, so this is a development baseline and should be evaluated against more representative data before operational use. Training reports metrics but does not impose an accuracy threshold or claim calibrated forecasts.
