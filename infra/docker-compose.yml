@@ -13,6 +13,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/migrations/0001_initial_schema.sql:/docker-entrypoint-initdb.d/0001_initial_schema.sql:ro
+      - ./postgres/migrations/0002_weather_source.sql:/docker-entrypoint-initdb.d/0002_weather_source.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -98,7 +99,42 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
 
+  simulator:
+    profiles: ["phase2"]
+    build:
+      context: ../services/simulator
+    environment:
+      REGION_NAME: ${REGION_NAME:-Salem}
+      REGION_CITY: ${REGION_CITY:-Salem, Tamil Nadu}
+      REGION_LATITUDE: ${REGION_LATITUDE:-11.6643}
+      REGION_LONGITUDE: ${REGION_LONGITUDE:-78.1460}
+      OSM_BBOX: ${OSM_BBOX:-11.6443,78.1260,11.6843,78.1660}
+      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      OSM_CACHE_HOURS: ${OSM_CACHE_HOURS:-168}
+      SOURCE_TIMEOUT_SECONDS: ${SOURCE_TIMEOUT_SECONDS:-90}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-traffic}
+      POSTGRES_USER: ${POSTGRES_USER:-traffic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traffic_dev_only}
+      SIMULATOR_DATA_DIR: /data
+      SIMULATOR_OUTPUT_DIR: /data/outbox
+      SUMO_NET_FILE: /data/osm/region.net.xml
+      SIMULATION_DURATION_SECONDS: ${SIMULATION_DURATION_SECONDS:-900}
+      SIMULATION_STEP_SECONDS: ${SIMULATION_STEP_SECONDS:-1}
+      SAMPLE_INTERVAL_SECONDS: ${SAMPLE_INTERVAL_SECONDS:-5}
+      SIMULATION_VEHICLE_COUNT: ${SIMULATION_VEHICLE_COUNT:-300}
+      SIMULATION_RANDOM_SEED: ${SIMULATION_RANDOM_SEED:-20261215}
+    volumes:
+      - simulator-data:/data
+      - ../data/imports:/imports:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   postgres-data:
   redis-data:
   minio-data:
+  simulator-data:

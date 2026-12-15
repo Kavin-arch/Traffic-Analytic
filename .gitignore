@@ -12,4 +12,9 @@ __pycache__/
 *.test
 bin/
 data/
+!data/
+data/*
+!data/imports/
+data/imports/*
+!data/imports/.gitkeep
 models/
