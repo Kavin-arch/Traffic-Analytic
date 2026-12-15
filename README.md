@@ -1,6 +1,6 @@
 # Real-Time Traffic Analytics
 
-Phase 2 foundation for a modular traffic analytics platform. The compose stack provides TimescaleDB, Redis, MinIO, a Go/Gin API health service, and a Next.js App Router shell. The optional simulator profile imports bounded OpenStreetMap road geometry, runs SUMO GPS simulations, ingests weather, and normalizes historical traffic CSV or Parquet into a local JSONL outbox. Kafka/Spark processing, ML, and the operational dashboard modules follow in later phases.
+Phase 3 foundation for a modular traffic analytics platform. The compose stack provides TimescaleDB, Redis, MinIO, a Go/Gin API health service, and a Next.js App Router shell. The optional Phase 2 simulator imports bounded OpenStreetMap road geometry, runs SUMO GPS simulations, ingests weather, and normalizes historical data. The optional Phase 3 stack provides Kafka topics and Spark Structured Streaming for event validation, congestion aggregation, database persistence, and alerts.
 
 ## Start locally
 
@@ -40,6 +40,17 @@ docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator w
 ```
 
 Place historical CSV or Parquet files under `data/imports/` and load them with `docker compose -f infra/docker-compose.yml --profile phase2 run --rm simulator load-history /imports/traffic.csv`. The persistent simulator outbox is in the `simulator-data` Docker volume at `/data/outbox/traffic.raw.jsonl`. Adjust the region and bounded OSM box in `.env`. OSM provides road geometry and metadata, not live traffic speeds. SUMO samples and mock weather are labeled as such. See [the simulator guide](services/simulator/README.md) for details and attribution.
+
+## Phase 3 Kafka and Spark streaming
+
+After generating traffic events in Phase 2, start the streaming stack. Kafka initializes the five required topics; Spark validates `traffic.raw`, persists accepted events and one-minute road aggregates in TimescaleDB, and emits `traffic.validated`, `traffic.processed`, and `traffic.alerts` messages.
+
+```powershell
+docker compose -f infra/docker-compose.yml --profile phase3 up -d spark-processor
+docker compose -f infra/docker-compose.yml --profile phase3 run --rm --entrypoint python spark-processor /app/publisher.py
+```
+
+The publisher sends the persisted simulator JSONL outbox to `traffic.raw`. The Spark checkpoint volume preserves streaming progress across container restarts. This local single-broker setup uses replication factor 1 and is intended for development; production deployments need broker redundancy and secured listeners. See [the streaming guide](services/spark-processor/README.md) for topic details and operation.
 
 ## Current API
 
