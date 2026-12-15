@@ -1,6 +1,6 @@
 # Real-Time Traffic Analytics
 
-Phase 3 foundation for a modular traffic analytics platform. The compose stack provides TimescaleDB, Redis, MinIO, a Go/Gin API health service, and a Next.js App Router shell. The optional Phase 2 simulator imports bounded OpenStreetMap road geometry, runs SUMO GPS simulations, ingests weather, and normalizes historical data. The optional Phase 3 stack provides Kafka topics and Spark Structured Streaming for event validation, congestion aggregation, database persistence, and alerts.
+Phase 4 foundation for a modular traffic analytics platform. The compose stack provides TimescaleDB, Redis, MinIO, a Go/Gin API health service, and a Next.js App Router shell. Optional phases provide OSM/SUMO simulation, Kafka and Spark streaming, and an XGBoost/FastAPI congestion prediction service.
 
 ## Start locally
 
@@ -51,6 +51,18 @@ docker compose -f infra/docker-compose.yml --profile phase3 run --rm --entrypoin
 ```
 
 The publisher sends the persisted simulator JSONL outbox to `traffic.raw`. The Spark checkpoint volume preserves streaming progress across container restarts. This local single-broker setup uses replication factor 1 and is intended for development; production deployments need broker redundancy and secured listeners. See [the streaming guide](services/spark-processor/README.md) for topic details and operation.
+
+## Phase 4 ML service
+
+Start the internal ML service after Phase 3 has created traffic aggregates:
+
+```powershell
+docker compose -f infra/docker-compose.yml --profile phase4 up -d ml-service
+docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import train_model; print(train_model())"
+docker compose -f infra/docker-compose.yml --profile phase4 exec ml-service python -c "from ml_service.model import predict; print(predict())"
+```
+
+Training metrics, prediction persistence, model storage, and internal API details are in [the ML service guide](services/ml-service/README.md).
 
 ## Current API
 

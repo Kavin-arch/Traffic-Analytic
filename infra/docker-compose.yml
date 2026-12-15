@@ -134,7 +134,7 @@ services:
     restart: "no"
 
   kafka:
-    profiles: ["phase3"]
+    profiles: ["phase3", "phase4"]
     image: apache/kafka:3.9.0
     hostname: kafka
     ports:
@@ -161,7 +161,7 @@ services:
       retries: 20
 
   kafka-init:
-    profiles: ["phase3"]
+    profiles: ["phase3", "phase4"]
     image: apache/kafka:3.9.0
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -196,6 +196,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  ml-service:
+    profiles: ["phase4"]
+    build:
+      context: ../services/ml-service
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-traffic}
+      POSTGRES_USER: ${POSTGRES_USER:-traffic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traffic_dev_only}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MODEL_DIR: /models
+    volumes:
+      - ml-models:/models
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   redis-data:
@@ -203,3 +224,4 @@ volumes:
   simulator-data:
   kafka-data:
   spark-checkpoints:
+  ml-models:
