@@ -57,6 +57,7 @@ class JsonlOutbox:
 
     def write(self, record: dict[str, Any]) -> None:
         self._handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self._handle.flush()
 
     def close(self) -> None:
         self._handle.flush()

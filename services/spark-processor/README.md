@@ -18,6 +18,8 @@ docker compose --env-file .env -f infra/docker-compose.yml --profile phase3 run 
 
 The publisher reads `/data/outbox/traffic.raw.jsonl` from the shared simulator volume and sends each valid JSON record to `traffic.raw`. It may be run after additional simulation or history loads; it currently replays the complete outbox on each invocation. The validation database sink ignores duplicate `(event_id, timestamp)` keys, and the aggregation stream deduplicates those same keys within its two-minute event-time watermark.
 
+For the optional Phase 7 continuous demo, Compose runs the publisher with `--follow`. It starts at the current outbox end, then sends newly appended complete JSONL records. A persistent byte offset is committed only after Kafka acknowledges each record, allowing safe resume after a restart without replaying the old history file.
+
 ## Stream behavior
 
 - `traffic.raw`: canonical events from SUMO or historical data.

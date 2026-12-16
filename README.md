@@ -80,6 +80,24 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build web
 
 The browser uses `NEXT_PUBLIC_API_BASE_URL` from `.env` and the gateway permits the configured `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000`). For hosted deployments, set those values to the public dashboard and API addresses. MapLibre renders imported OSM road geometry directly and does not fetch third-party map tiles.
 
+## Phase 7 continuous traffic stream (simulated)
+
+This optional profile runs SUMO paced to wall-clock time, tails newly appended simulator events into Kafka with a persistent publisher offset, and feeds the existing Spark Structured Streaming job. It keeps the dashboard fresh for an end-to-end demonstration; the events are still simulated traffic, not observations from actual Salem roads. Run `osm-import` first if `/data/osm/region.net.xml` has not been created.
+
+Set `KAFKA_BOOTSTRAP_SERVERS=kafka:9092` in the local `.env` so the API gateway can push processed Kafka updates over its WebSocket, then start the profile:
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase7 up -d --build api-gateway spark-processor traffic-publisher simulator-live
+```
+
+The simulator emits road samples every `SAMPLE_INTERVAL_SECONDS` (default 5) and restarts each `SIMULATION_DURATION_SECONDS` run. The dashboard still refreshes from the API as a fallback. Stop the stream when it is not needed to free CPU and memory:
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase7 stop simulator-live traffic-publisher spark-processor kafka
+```
+
+This local profile proves continuous event ingestion and UI freshness. Real-world live speeds require an authorized traffic provider or consented GPS sources; add a source adapter before treating the values as real traffic.
+
 ## API integration
 
 The web app connects to the Go gateway only. Its primary reads are `GET /api/roads`, `/api/traffic/latest`, `/api/traffic/history`, `/api/alerts`, and `/api/predictions`; the gateway health endpoint is `GET /api/health`.

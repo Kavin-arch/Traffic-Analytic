@@ -7,6 +7,7 @@ import os
 import random
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -112,7 +113,7 @@ def _write_sumo_inputs(settings: Settings, net_file: Path, duration: int, count:
     return config_path, route_path
 
 
-def run_simulation(settings: Settings, net_file: Path | None = None) -> int:
+def run_simulation(settings: Settings, net_file: Path | None = None, *, realtime: bool = False, stop_requested=None) -> int:
     net_file = net_file or settings.net_file
     if not net_file.is_file():
         raise FileNotFoundError(f"SUMO network not found at {net_file}; run 'osm-import' first")
@@ -125,6 +126,7 @@ def run_simulation(settings: Settings, net_file: Path | None = None) -> int:
     road_by_edge = _edge_to_road_id(net_file)
     binary = os.getenv("SUMO_BINARY", "sumo")
     started_at = datetime.now(timezone.utc)
+    monotonic_start = time.monotonic()
     output_count = 0
     step_length = settings.simulation_step_seconds
     sample_every = max(1, settings.sample_interval_seconds)
@@ -135,9 +137,13 @@ def run_simulation(settings: Settings, net_file: Path | None = None) -> int:
     ])
     try:
         with JsonlOutbox(settings.event_output) as outbox:
-            while traci.simulation.getMinExpectedNumber() > 0:
+            while traci.simulation.getMinExpectedNumber() > 0 and not (stop_requested and stop_requested()):
                 traci.simulationStep()
                 simulation_time = float(traci.simulation.getTime())
+                if realtime:
+                    remaining = monotonic_start + simulation_time - time.monotonic()
+                    if remaining > 0:
+                        time.sleep(remaining)
                 if simulation_time + 1e-6 < next_sample:
                     continue
                 groups: dict[str, list[tuple[float, float, float]]] = defaultdict(list)
@@ -150,7 +156,7 @@ def run_simulation(settings: Settings, net_file: Path | None = None) -> int:
                     lon, lat = traci.simulation.convertGeo(x, y)
                     speed_kmh = float(traci.vehicle.getSpeed(vehicle_id)) * 3.6
                     groups[road_id].append((float(lat), float(lon), speed_kmh))
-                stamp = started_at + timedelta(seconds=simulation_time)
+                stamp = datetime.now(timezone.utc) if realtime else started_at + timedelta(seconds=simulation_time)
                 for road_id, vehicles in groups.items():
                     event_id = str(uuid5(NAMESPACE_URL, f"{road_id}|{stamp.isoformat()}"))
                     count = len(vehicles)

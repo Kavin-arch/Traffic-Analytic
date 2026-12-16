@@ -154,7 +154,7 @@ services:
     restart: "no"
 
   kafka:
-    profiles: ["phase3", "phase4"]
+    profiles: ["phase3", "phase4", "phase7"]
     image: apache/kafka:3.9.0
     hostname: kafka
     ports:
@@ -181,7 +181,7 @@ services:
       retries: 20
 
   kafka-init:
-    profiles: ["phase3", "phase4"]
+    profiles: ["phase3", "phase4", "phase7"]
     image: apache/kafka:3.9.0
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -194,7 +194,8 @@ services:
     restart: "no"
 
   spark-processor:
-    profiles: ["phase3"]
+    profiles: ["phase3", "phase7"]
+    image: traffic-analytics-spark-processor:local
     build:
       context: ../services/spark-processor
     environment:
@@ -215,6 +216,45 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+
+  traffic-publisher:
+    profiles: ["phase7"]
+    build:
+      context: ../services/spark-processor
+    image: traffic-analytics-spark-processor:local
+    entrypoint: ["python", "/app/publisher.py"]
+    command: ["--follow"]
+    restart: unless-stopped
+    volumes:
+      - simulator-data:/data:ro
+      - publisher-state:/publisher-state
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  simulator-live:
+    profiles: ["phase7"]
+    build:
+      context: ../services/simulator
+    image: traffic-analytics-simulator:local
+    command: ["simulate-live"]
+    restart: unless-stopped
+    environment:
+      REGION_NAME: ${REGION_NAME:-Salem}
+      REGION_CITY: ${REGION_CITY:-Salem, Tamil Nadu}
+      REGION_LATITUDE: ${REGION_LATITUDE:-11.6643}
+      REGION_LONGITUDE: ${REGION_LONGITUDE:-78.1460}
+      SIMULATOR_DATA_DIR: /data
+      SIMULATOR_OUTPUT_DIR: /data/outbox
+      SUMO_NET_FILE: /data/osm/region.net.xml
+      SIMULATION_DURATION_SECONDS: ${SIMULATION_DURATION_SECONDS:-900}
+      SIMULATION_STEP_SECONDS: ${SIMULATION_STEP_SECONDS:-1}
+      SAMPLE_INTERVAL_SECONDS: ${SAMPLE_INTERVAL_SECONDS:-5}
+      SIMULATION_VEHICLE_COUNT: ${SIMULATION_VEHICLE_COUNT:-300}
+      SIMULATION_RANDOM_SEED: ${SIMULATION_RANDOM_SEED:-20261215}
+    volumes:
+      - simulator-data:/data
+
 
   ml-service:
     profiles: ["phase4"]
@@ -245,3 +285,4 @@ volumes:
   kafka-data:
   spark-checkpoints:
   ml-models:
+  publisher-state:

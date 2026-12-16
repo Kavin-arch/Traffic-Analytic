@@ -18,6 +18,8 @@ The first command downloads OSM only when there is no fresh cached extract, conv
 
 `simulate` uses the SUMO net from `SUMO_NET_FILE`, generates connected routes, runs TraCI, and appends five-second road-level GPS observations to `EVENT_OUTPUT`. Each record uses the canonical event fields and `source: "sumo"`. Events contain observed vehicle counts and average speeds from SUMO; they are not observations of real-world traffic.
 
+`simulate-live` repeats SUMO sessions and paces simulation steps to wall-clock time. It appends and flushes each sample as it is generated so the Phase 7 Kafka publisher can consume it immediately. Stop it with Ctrl+C or `docker compose stop simulator-live`. It is a continuous simulated feed for end-to-end development, not a real-road traffic provider.
+
 `weather-current` and `weather-history` use Open-Meteo when reachable. If it is unavailable, they use deterministic example records marked `source: "mock"` unless `--fallback error` is selected. Weather rows are written to PostgreSQL when `DB_HOST` is configured, or to `WEATHER_OUTPUT` otherwise.
 
 `load-history` accepts CSV and Parquet. Required source columns are timestamp, road ID, latitude, longitude, vehicle count, and average speed; common aliases are recognized. Naive timestamps are interpreted as UTC. Speed defaults to km/h; use `--speed-unit mph` for miles per hour. Invalid rows are written to `historical-quarantine.jsonl` with a reason; accepted records are appended to the raw-event outbox.

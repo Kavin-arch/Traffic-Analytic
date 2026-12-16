@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import signal
+import threading
 from datetime import date
 from pathlib import Path
 from typing import Sequence
@@ -24,6 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     simulate.add_argument("--net", type=Path, help="SUMO net.xml; defaults to SUMO_NET_FILE")
     simulate.add_argument("--vehicles", type=int, help="number of simulated vehicles")
     simulate.add_argument("--duration", type=int, help="simulation duration in seconds")
+
+    live = commands.add_parser("simulate-live", help="continuously emit wall-clock-paced SUMO demo events")
+    live.add_argument("--net", type=Path, help="SUMO net.xml; defaults to SUMO_NET_FILE")
+    live.add_argument("--retry-delay", type=int, default=5, help="seconds between completed or failed SUMO sessions")
 
     current = commands.add_parser("weather-current", help="ingest current weather or an explicitly marked mock fallback")
     current.add_argument("--fallback", choices=("mock", "error"), default="mock")
@@ -64,6 +70,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 simulation_duration_seconds=args.duration if args.duration is not None else settings.simulation_duration_seconds,
             )
             run_simulation(selected, args.net)
+            return 0
+        if args.command == "simulate-live":
+            from simulator.live import run_live
+
+            stop = threading.Event()
+            previous_handlers = {}
+            for signum in (signal.SIGINT, signal.SIGTERM):
+                previous_handlers[signum] = signal.signal(signum, lambda *_: stop.set())
+            try:
+                run_live(settings, stop, args.net, args.retry_delay)
+            finally:
+                for signum, handler in previous_handlers.items():
+                    signal.signal(signum, handler)
             return 0
         if args.command == "weather-current":
             from simulator.weather_ingestor import current_weather, store_weather
