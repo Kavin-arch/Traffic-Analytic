@@ -22,7 +22,8 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 const number = (value: number | null | undefined, digits = 0) => value == null || !Number.isFinite(value) ? "—" : value.toFixed(digits);
-const timeAgo = (value?: string) => {
+const timeAgo = (value: string | undefined, ready: boolean) => {
+  if (!ready) return "—";
   if (!value) return "No observations";
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
   return seconds < 60 ? `${seconds}s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)}m ago` : `${Math.floor(seconds / 3600)}h ago`;
@@ -34,10 +35,20 @@ export default function Dashboard() {
   const selectedRoadId = useDashboardStore((state) => state.selectedRoadId);
   const setSelectedRoadId = useDashboardStore((state) => state.setSelectedRoadId);
   const [stream, setStream] = useState("connecting");
+  const [hydrated, setHydrated] = useState(false);
+  const [clock, setClock] = useState("--:--");
   const roads = useQuery({ queryKey: ["roads"], queryFn: () => get<Envelope<Road>>("/api/roads?limit=500"), refetchInterval: 60_000 });
   const traffic = useQuery({ queryKey: ["traffic"], queryFn: () => get<Envelope<Traffic>>("/api/traffic/latest?limit=500"), refetchInterval: 15_000 });
   const alerts = useQuery({ queryKey: ["alerts"], queryFn: () => get<Envelope<Alert>>("/api/alerts?status=open&limit=10"), refetchInterval: 20_000 });
   const predictions = useQuery({ queryKey: ["predictions"], queryFn: () => get<Envelope<Prediction>>("/api/predictions?limit=10"), refetchInterval: 30_000 });
+
+  useEffect(() => {
+    setHydrated(true);
+    const updateClock = () => setClock(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }));
+    updateClock();
+    const timer = setInterval(updateClock, 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let socket: WebSocket | undefined;
@@ -79,9 +90,9 @@ export default function Dashboard() {
   const gatewayDown = roads.isError && traffic.isError;
 
   return <main className="dashboard-shell">
-    <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">↗</span><span><b>FLOWSTATE</b><small>TRAFFIC OPERATIONS</small></span></a><div className="topbar-right"><span className="region-pill"><i className="pin-dot"/> Salem, Tamil Nadu</span><span className="connection"><i className={`status-dot ${stream === "connected" ? "online" : ""}`}/>{stream === "connected" ? "LIVE STREAM" : "POLLING"}</span><time>{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST</time></div></header>
+    <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">↗</span><span><b>FLOWSTATE</b><small>TRAFFIC OPERATIONS</small></span></a><div className="topbar-right"><span className="region-pill"><i className="pin-dot"/> Salem, Tamil Nadu</span><span className="connection"><i className={`status-dot ${stream === "connected" ? "online" : ""}`}/>{stream === "connected" ? "LIVE STREAM" : "POLLING"}</span><time>{clock} IST</time></div></header>
     <div className="dashboard-content" id="top">
-      <div className="page-heading"><div><p className="eyebrow">CITY INTELLIGENCE / OVERVIEW</p><h1>Traffic command center</h1><p className="subheading">A live view of the Salem road network and near-term conditions.</p></div><div className="updated"><span className="status-dot online"/> Updated {timeAgo(latest)}<button onClick={() => void queryClient.invalidateQueries()}>↻ <span className="sr-only">Refresh data</span></button></div></div>
+      <div className="page-heading"><div><p className="eyebrow">CITY INTELLIGENCE / OVERVIEW</p><h1>Traffic command center</h1><p className="subheading">A live view of the Salem road network and near-term conditions.</p></div><div className="updated"><span className="status-dot online"/> Updated {timeAgo(latest, hydrated)}<button onClick={() => void queryClient.invalidateQueries()}>↻ <span className="sr-only">Refresh data</span></button></div></div>
       {gatewayDown && <div className="error-banner">Can’t reach the API gateway at <code>{API}</code>. Start the gateway and check that this address is reachable from your browser.</div>}
       <section className="metrics-grid" aria-label="Network metrics">
         <Metric label="AVG. OBSERVED SPEED" value={averageSpeed == null ? "—" : `${number(averageSpeed, 1)}`} unit={averageSpeed == null ? "" : "km/h"} foot={trafficItems.length ? `Across ${trafficItems.length} roads with observations` : "Waiting for traffic events"} icon="↗" loading={loading}/>
@@ -96,15 +107,15 @@ export default function Dashboard() {
         </article>
         <aside className="side-column">
           <article className="panel selected-panel"><div className="panel-heading compact"><div><p className="eyebrow">SELECTED ROAD</p><h2>{selectedRoad?.road_name ?? (roads.isLoading ? "Loading roads…" : "No road selected")}</h2></div><span className="road-type">{selectedRoad?.road_type ?? "—"}</span></div>
-            {selectedRoad && <><p className="road-id">{selectedRoad.road_id}</p><div className="road-reading"><strong>{number(trafficByRoad.get(selectedRoad.road_id)?.average_speed, 1)}<small> km/h</small></strong><span className={`condition-chip ${tone(predictionItems.find(p => p.road_id === selectedRoad.road_id)?.predicted_congestion_level)}`}>{trafficByRoad.has(selectedRoad.road_id) ? "Observed" : "No recent event"}</span></div><div className="road-detail"><span>Vehicles observed</span><b>{number(trafficByRoad.get(selectedRoad.road_id)?.vehicle_count)}</b></div><div className="road-detail"><span>Last observation</span><b>{timeAgo(trafficByRoad.get(selectedRoad.road_id)?.timestamp)}</b></div></>}
+            {selectedRoad && <><p className="road-id">{selectedRoad.road_id}</p><div className="road-reading"><strong>{number(trafficByRoad.get(selectedRoad.road_id)?.average_speed, 1)}<small> km/h</small></strong><span className={`condition-chip ${tone(predictionItems.find(p => p.road_id === selectedRoad.road_id)?.predicted_congestion_level)}`}>{trafficByRoad.has(selectedRoad.road_id) ? "Observed" : "No recent event"}</span></div><div className="road-detail"><span>Vehicles observed</span><b>{number(trafficByRoad.get(selectedRoad.road_id)?.vehicle_count)}</b></div><div className="road-detail"><span>Last observation</span><b>{timeAgo(trafficByRoad.get(selectedRoad.road_id)?.timestamp, hydrated)}</b></div></>}
           </article>
           <article className="panel prediction-panel"><div className="section-title"><div><p className="eyebrow">MODEL OUTLOOK</p><h2>Near-term predictions</h2></div><span className="model-mark">ML</span></div>
-            {predictionItems.length ? <div className="prediction-list">{predictionItems.slice(0, 4).map((prediction) => <div className="prediction-row" key={prediction.prediction_id}><span className={`condition-dot ${tone(prediction.predicted_congestion_level)}`}/><div className="prediction-road"><b>{roadItems.find(r => r.road_id === prediction.road_id)?.road_name ?? prediction.road_id}</b><small>{new Date(prediction.forecast_timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} forecast</small></div><strong>{number(prediction.predicted_speed, 0)}<small> km/h</small></strong></div>)}</div> : <EmptyState message={predictions.isLoading ? "Loading forecasts…" : "No forecasts available yet"}/>}<p className="model-version">{predictionItems[0]?.model_version ?? "Forecasts appear after the ML pipeline runs"}</p>
+            {predictionItems.length ? <div className="prediction-list">{predictionItems.slice(0, 4).map((prediction) => <div className="prediction-row" key={prediction.prediction_id}><span className={`condition-dot ${tone(prediction.predicted_congestion_level)}`}/><div className="prediction-road"><b>{roadItems.find(r => r.road_id === prediction.road_id)?.road_name ?? prediction.road_id}</b><small>{hydrated ? new Date(prediction.forecast_timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—"} forecast</small></div><strong>{number(prediction.predicted_speed, 0)}<small> km/h</small></strong></div>)}</div> : <EmptyState message={predictions.isLoading ? "Loading forecasts…" : "No forecasts available yet"}/>}<p className="model-version">{predictionItems[0]?.model_version ?? "Forecasts appear after the ML pipeline runs"}</p>
           </article>
         </aside>
       </section>
       <section className="lower-grid"><article className="panel chart-panel"><div className="panel-heading"><div><p className="eyebrow">OBSERVATION HISTORY</p><h2>Speed trend <span className="muted-heading">/ {selectedRoad?.road_name ?? "Select a road"}</span></h2></div><span className="chart-unit">KM/H</span></div>{history.data?.items?.length ? <SpeedChart values={[...history.data.items].reverse()}/> : <EmptyState message={history.isLoading ? "Loading observations…" : history.isError ? "History is unavailable" : "No history for this road yet"}/>}</article>
-        <article className="panel alerts-panel"><div className="panel-heading"><div><p className="eyebrow">OPERATIONS FEED</p><h2>Open alerts</h2></div><span className="alert-count">{alerts.data?.count ?? 0}</span></div>{alertItems.length ? <div className="alert-list">{alertItems.slice(0, 4).map((alert) => <div className="alert-row" key={alert.alert_id}><span className={`alert-symbol ${tone(alert.severity)}`}>!</span><div><b>{alert.alert_type.replaceAll("_", " ")}</b><p>{alert.message}</p><small>{alert.road_id} · {timeAgo(alert.created_at)}</small></div></div>)}</div> : <EmptyState message={alerts.isError ? "Alert feed is unavailable" : "No open alerts"}/>}</article>
+        <article className="panel alerts-panel"><div className="panel-heading"><div><p className="eyebrow">OPERATIONS FEED</p><h2>Open alerts</h2></div><span className="alert-count">{alerts.data?.count ?? 0}</span></div>{alertItems.length ? <div className="alert-list">{alertItems.slice(0, 4).map((alert) => <div className="alert-row" key={alert.alert_id}><span className={`alert-symbol ${tone(alert.severity)}`}>!</span><div><b>{alert.alert_type.replaceAll("_", " ")}</b><p>{alert.message}</p><small>{alert.road_id} · {timeAgo(alert.created_at, hydrated)}</small></div></div>)}</div> : <EmptyState message={alerts.isError ? "Alert feed is unavailable" : "No open alerts"}/>}</article>
       </section>
       <footer className="footer"><span>FLOWSTATE <i/> Salem traffic analytics</span><span>Road data © OpenStreetMap contributors · Event data is simulator generated</span><span>Gateway {gatewayDown ? "unavailable" : "connected"}</span></footer>
     </div>
