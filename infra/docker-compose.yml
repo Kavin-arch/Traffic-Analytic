@@ -72,8 +72,6 @@ services:
     build:
       context: ../services/api-gateway
     restart: unless-stopped
-    dns:
-      - 127.0.0.11
     environment:
       API_PORT: 8080
       GIN_MODE: release
@@ -88,6 +86,10 @@ services:
       API_BOOTSTRAP_ADMIN_PASSWORD: ${API_BOOTSTRAP_ADMIN_PASSWORD:-admin_dev_only_change_me}
       API_BOOTSTRAP_ADMIN_EMAIL: ${API_BOOTSTRAP_ADMIN_EMAIL:-admin@local.invalid}
       ML_SERVICE_URL: http://ml-service:8000
+      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
+      REGION_LATITUDE: ${REGION_LATITUDE:-11.6643}
+      REGION_LONGITUDE: ${REGION_LONGITUDE:-78.1460}
+      OSM_BBOX: ${OSM_BBOX:-11.6443,78.1260,11.6843,78.1660}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
     ports:
@@ -132,6 +134,7 @@ services:
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       OSM_CACHE_HOURS: ${OSM_CACHE_HOURS:-168}
       SOURCE_TIMEOUT_SECONDS: ${SOURCE_TIMEOUT_SECONDS:-90}
+      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
       DB_HOST: postgres
       DB_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-traffic}

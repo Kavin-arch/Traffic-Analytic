@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     live.add_argument("--net", type=Path, help="SUMO net.xml; defaults to SUMO_NET_FILE")
     live.add_argument("--retry-delay", type=int, default=5, help="seconds between completed or failed SUMO sessions")
 
+    commands.add_parser("tomtom-probe", help="make one TomTom Flow Segment Data request at the configured region center")
+
     current = commands.add_parser("weather-current", help="ingest current weather or an explicitly marked mock fallback")
     current.add_argument("--fallback", choices=("mock", "error"), default="mock")
 
@@ -83,6 +85,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             finally:
                 for signum, handler in previous_handlers.items():
                     signal.signal(signum, handler)
+            return 0
+        if args.command == "tomtom-probe":
+            from simulator.tomtom import probe_flow_segment
+
+            probe_flow_segment(settings)
             return 0
         if args.command == "weather-current":
             from simulator.weather_ingestor import current_weather, store_weather

@@ -60,6 +60,7 @@ func main() {
 	router.GET("/api/roads", app.listRoads)
 	router.GET("/api/traffic/latest", app.latestTraffic)
 	router.GET("/api/traffic/history", app.trafficHistory)
+	router.GET("/api/traffic/tiles/flow/:z/:x/:y", app.tomtomFlowTile)
 	router.GET("/api/alerts", app.listAlerts)
 	router.GET("/api/predictions", app.listPredictions)
 	router.GET("/api/ws", app.websocket)

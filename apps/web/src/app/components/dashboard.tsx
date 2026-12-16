@@ -102,7 +102,7 @@ export default function Dashboard() {
       </section>
       <section className="main-grid">
         <article className="panel map-panel"><div className="panel-heading"><div><div className="title-line"><h2>Road conditions</h2><span className="live-tag"><i/> CURRENT</span></div><p>OSM road geometry with latest observed traffic by segment.</p></div><div className="map-legend"><span><i className="legend-green"/> Moving</span><span><i className="legend-amber"/> Slowing</span><span><i className="legend-red"/> Congested</span></div></div>
-          <div className="map-wrap"><TrafficMap roads={roadItems} traffic={trafficByRoad} selectedRoadId={selectedRoad?.road_id} onSelect={setSelectedRoadId}/><div className="map-credit">Road geometry: OpenStreetMap · Conditions from observed events</div></div>
+          <div className="map-wrap"><TrafficMap roads={roadItems} traffic={trafficByRoad} selectedRoadId={selectedRoad?.road_id} onSelect={setSelectedRoadId}/><div className="map-credit">Road geometry: OpenStreetMap · TomTom flow overlay available</div></div>
           <div className="map-summary"><span>{roads.data?.count ?? 0} mapped segments</span><span>{trafficItems.length} with traffic observations</span><span className="source-note">Traffic source is simulated</span></div>
         </article>
         <aside className="side-column">
