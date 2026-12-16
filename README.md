@@ -1,12 +1,12 @@
 # Real-Time Traffic Analytics
 
-Phase 5 foundation for a modular traffic analytics platform. The stack provides TimescaleDB, Redis, MinIO, a Go/Gin API, and a Next.js App Router shell. Optional phases provide OSM/SUMO simulation, Kafka/Spark streaming, and XGBoost/FastAPI congestion prediction.
+Phase 6 implementation of a modular traffic analytics platform. The stack provides TimescaleDB, Redis, MinIO, a Go/Gin API, and a Next.js live operations dashboard. Optional services provide OSM/SUMO simulation, Kafka/Spark streaming, and XGBoost/FastAPI congestion prediction.
 
 ## Start locally
 
 1. Copy `.env.example` to `.env` and change the local credentials if needed.
 2. Run `docker compose --env-file .env -f infra/docker-compose.yml up --build`.
-3. Open the web shell at <http://localhost:3000> and the API health endpoint at <http://localhost:8080/api/health>.
+3. Open the dashboard at <http://localhost:3000> and the API health endpoint at the configured API port (default: <http://localhost:8080/api/health>).
 4. MinIO console: <http://localhost:9001>. The `traffic-archives` bucket is created by the bootstrap container.
 
 The database migrations run automatically on the first database initialization. To apply them manually to an existing database, run:
@@ -21,7 +21,7 @@ The default credentials in `.env.example` are for local development only. Never 
 ## Repository layout
 
 ```text
-apps/web/                         Next.js App Router dashboard shell
+apps/web/                         Next.js live dashboard with road map and analytics
 services/api-gateway/             Go/Gin API foundation
 services/simulator/                OSM, SUMO, weather, and historical data tools
 infra/docker-compose.yml          Local development stack
@@ -68,8 +68,18 @@ Training metrics, prediction persistence, model storage, and internal API detail
 
 The Go API now exposes roads, latest/history traffic, alerts, and predictions; JWT login with role checks; alert acknowledgment/resolution; an admin-only training proxy; and a WebSocket for Kafka processed/alert events. Compose bootstraps a development admin using the `API_BOOTSTRAP_ADMIN_*` values in `.env`. Change these and `JWT_SECRET` before deployment. Read routes are public; mutation and model training routes require a bearer token. See [the gateway guide](services/api-gateway/README.md) and [OpenAPI contract](services/api-gateway/openapi.yaml).
 
-## Current API
+## Phase 6 web dashboard
 
-- `GET /api/health` — process liveness response.
+The Next.js dashboard reads road geometry, latest traffic, open alerts, predictions, and per-road history from the Go gateway. It renders an interactive MapLibre road map, live KPI cards, a selected-road speed chart (Apache ECharts), prediction and alert panels, and a responsive dark operations layout. The dashboard refreshes from REST endpoints and invalidates cached traffic and alert data when gateway WebSocket events arrive. It falls back to timed polling if the stream is unavailable. All displayed traffic values come from stored event/prediction responses; the map labels simulator-generated observations and shows no fabricated live values.
 
-Traffic routes will be added with the corresponding storage and streaming phases. The frontend calls the Go gateway only; it does not connect to internal processing services.
+Rebuild and start it after pulling changes:
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build web
+```
+
+The browser uses `NEXT_PUBLIC_API_BASE_URL` from `.env` and the gateway permits the configured `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000`). For hosted deployments, set those values to the public dashboard and API addresses. MapLibre renders imported OSM road geometry directly and does not fetch third-party map tiles.
+
+## API integration
+
+The web app connects to the Go gateway only. Its primary reads are `GET /api/roads`, `/api/traffic/latest`, `/api/traffic/history`, `/api/alerts`, and `/api/predictions`; the gateway health endpoint is `GET /api/health`.

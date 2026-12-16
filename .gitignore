@@ -1,5 +1,6 @@
 .env
 .next/
+apps/web/public/maplibre-gl-worker.mjs
 node_modules/
 out/
 coverage/
