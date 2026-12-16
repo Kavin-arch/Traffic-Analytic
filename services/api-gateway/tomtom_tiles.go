@@ -31,6 +31,90 @@ type cachedTrafficTile struct {
 
 const tomtomMonthlyRequestLimit = 18000 // Keep a buffer below TomTom's 200K free tile allowance.
 
+func (a *App) tomtomMapTile(c *gin.Context) {
+	key := strings.TrimSpace(envOr("TOMTOM_API_KEY", ""))
+	if key == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TomTom map tiles are not configured"})
+		return
+	}
+	layer := c.Param("layer")
+	format, contentType := "", ""
+	switch layer {
+	case "satellite":
+		format, contentType = "jpg", "image/jpeg"
+	case "hybrid":
+		format, contentType = "png", "image/png"
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid map tile layer"})
+		return
+	}
+	z, errZ := strconv.Atoi(c.Param("z"))
+	x, errX := strconv.Atoi(c.Param("x"))
+	y, errY := strconv.Atoi(c.Param("y"))
+	if errZ != nil || errX != nil || errY != nil || z < 6 || z > 18 || x < 0 || y < 0 || x >= 1<<z || y >= 1<<z {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid map tile coordinates"})
+		return
+	}
+	if !tileIntersectsConfiguredRegion(z, x, y) {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	tileID := fmt.Sprintf("map/%s/%d/%d/%d", layer, z, x, y)
+	if image, ok := getTrafficTile(tileID); ok {
+		c.Header("Cache-Control", "public, max-age=3600")
+		c.Data(http.StatusOK, contentType, image)
+		return
+	}
+	usageKey := "traffic:tomtom:map-tile-requests:" + time.Now().UTC().Format("200601")
+	usage, err := a.cache.Incr(c.Request.Context(), usageKey).Result()
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "map tile usage guard unavailable"})
+		return
+	}
+	if usage == 1 {
+		_ = a.cache.Expire(c.Request.Context(), usageKey, 35*24*time.Hour).Err()
+	}
+	if usage > tomtomMonthlyRequestLimit {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "monthly TomTom map tile budget reached"})
+		return
+	}
+	endpoint := fmt.Sprintf("https://api.tomtom.com/map/1/tile/%s/main/%d/%d/%d.%s", map[string]string{"satellite": "sat", "hybrid": "hybrid"}[layer], z, x, y, format)
+	upstreamURL, _ := url.Parse(endpoint)
+	query := upstreamURL.Query()
+	query.Set("key", key)
+	if layer == "hybrid" {
+		query.Set("tileSize", "256")
+		query.Set("view", "IN")
+	}
+	upstreamURL.RawQuery = query.Encode()
+	request, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, upstreamURL.String(), nil)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "TomTom map provider unavailable"})
+		return
+	}
+	request.Header.Set("Accept", contentType)
+	response, err := (&http.Client{Timeout: 7 * time.Second}).Do(request)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "TomTom map provider unavailable"})
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		log.Printf("TomTom map tile provider returned HTTP %d for %s", response.StatusCode, layer)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "TomTom map provider unavailable"})
+		return
+	}
+	image, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
+	if err != nil || len(image) == 0 || len(image) >= 2<<20 {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "invalid TomTom map tile response"})
+		return
+	}
+	setTrafficTile(tileID, image)
+	c.Header("Cache-Control", "public, max-age=3600")
+	c.Data(http.StatusOK, contentType, image)
+}
+
 func (a *App) tomtomFlowTile(c *gin.Context) {
 	key := strings.TrimSpace(envOr("TOMTOM_API_KEY", ""))
 	if key == "" {

@@ -23,13 +23,24 @@ func queryLimit(c *gin.Context) int {
 	return limit
 }
 
+func roadQueryLimit(c *gin.Context) int {
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "2500"))
+	if err != nil || limit < 1 {
+		return 2500
+	}
+	if limit > 5000 {
+		return 5000
+	}
+	return limit
+}
+
 func (a *App) listRoads(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 	city := c.Query("city")
 	rows, err := a.db.Query(ctx, `SELECT road_id,road_name,road_type,start_latitude,start_longitude,
 		end_latitude,end_longitude,city,geometry,free_flow_speed FROM road_segments
-		WHERE ($1='' OR city=$1) ORDER BY road_name LIMIT $2`, city, queryLimit(c))
+		WHERE ($1='' OR city=$1) ORDER BY road_name LIMIT $2`, city, roadQueryLimit(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load roads"})
 		return
@@ -163,6 +174,11 @@ func (a *App) listAlerts(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "status must be open, acknowledged, or resolved"})
 		return
 	}
+	var total int
+	if err := a.db.QueryRow(c.Request.Context(), `SELECT COUNT(*) FROM alerts WHERE ($1='' OR status=$1)`, status).Scan(&total); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not count alerts"})
+		return
+	}
 	rows, err := a.db.Query(c.Request.Context(), `SELECT alert_id,road_id,alert_type,severity,message,created_at,status
 		FROM alerts WHERE ($1='' OR status=$1) ORDER BY created_at DESC LIMIT $2`, status, queryLimit(c))
 	if err != nil {
@@ -181,7 +197,7 @@ func (a *App) listAlerts(c *gin.Context) {
 		items = append(items, gin.H{"alert_id": id, "road_id": roadID, "alert_type": kind,
 			"severity": severity, "message": message, "created_at": created, "status": state})
 	}
-	c.JSON(http.StatusOK, gin.H{"items": items, "count": len(items)})
+	c.JSON(http.StatusOK, gin.H{"items": items, "count": total})
 }
 
 func (a *App) listPredictions(c *gin.Context) {

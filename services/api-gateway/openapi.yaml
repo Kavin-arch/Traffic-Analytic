@@ -42,9 +42,18 @@ paths:
       summary: List imported road segments
       parameters:
         - { name: city, in: query, schema: { type: string } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 2500 } }
       responses:
         '200': { description: Road segments with GeoJSON geometry }
+  /api/locations/search:
+    get:
+      operationId: searchLocation
+      summary: Search a place inside the configured map region
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
+      responses:
+        '200': { description: Matching place names and coordinates }
+        '429': { description: Search is rate limited }
   /api/traffic/latest:
     get:
       operationId: getLatestTraffic

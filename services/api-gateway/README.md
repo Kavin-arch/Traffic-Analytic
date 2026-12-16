@@ -10,7 +10,10 @@ Compose can bootstrap a local admin on startup using `API_BOOTSTRAP_ADMIN_USERNA
 
 - `POST /api/auth/token` — exchange username/password for a bearer token.
 - `GET /api/roads?city=...&limit=100` — road metadata and GeoJSON.
+- `GET /api/locations/search?q=...` — one user-requested place search, bounded to the configured region and rate-limited/cached through Redis.
 - `GET /api/traffic/latest?road_id=...` — latest observation per road, cached briefly in Redis.
+- `GET /api/traffic/tiles/flow/{z}/{x}/{y}` — server-side TomTom live speed-flow tile proxy.
+- `GET /api/map/tiles/{satellite|hybrid}/{z}/{x}/{y}` — server-side TomTom satellite imagery and road-label tiles.
 - `GET /api/traffic/history?road_id=...&from=...&to=...` — event history; timestamps use RFC3339.
 - `GET /api/alerts?status=open` and `POST /api/alerts/{id}/acknowledge|resolve` — inspect and transition alerts.
 - `GET /api/predictions?road_id=...` — persisted forecasts.
@@ -18,3 +21,5 @@ Compose can bootstrap a local admin on startup using `API_BOOTSTRAP_ADMIN_USERNA
 - `GET /api/ws` — live JSON messages with `topic` and `data` fields for processed aggregates and alerts.
 
 See `openapi.yaml` for the contract. `/api/health` checks process liveness; `/api/health/ready` checks PostgreSQL and Redis. Add `KAFKA_BOOTSTRAP_SERVERS=kafka:9092` to `.env` to enable the live WebSocket consumer when running the Phase 3 broker.
+
+TomTom map and flow tile routes keep `TOMTOM_API_KEY` on the gateway, only proxy tiles intersecting `OSM_BBOX`, and cap each API family at 18,000 uncached requests per UTC month. Place searches are single-request (not autocomplete) and are cached for a day.
