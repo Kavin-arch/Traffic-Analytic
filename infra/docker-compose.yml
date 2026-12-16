@@ -219,9 +219,8 @@ services:
 
   traffic-publisher:
     profiles: ["phase7"]
-    build:
-      context: ../services/spark-processor
     image: traffic-analytics-spark-processor:local
+    pull_policy: never
     entrypoint: ["python", "/app/publisher.py"]
     command: ["--follow"]
     restart: unless-stopped
@@ -231,6 +230,8 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+      spark-processor:
+        condition: service_started
 
   simulator-live:
     profiles: ["phase7"]
