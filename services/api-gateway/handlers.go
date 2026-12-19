@@ -103,7 +103,7 @@ func (a *App) latestTraffic(c *gin.Context) {
 			"average_speed": speed, "traffic_density": density, "source": source})
 	}
 	response, _ := json.Marshal(gin.H{"items": items, "count": len(items)})
-	_ = a.cache.Set(ctx, cacheKey, response, 10*time.Second).Err()
+	_ = a.cache.Set(ctx, cacheKey, response, 2*time.Second).Err()
 	c.Data(http.StatusOK, "application/json", response)
 }
 

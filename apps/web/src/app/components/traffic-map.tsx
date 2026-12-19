@@ -41,6 +41,7 @@ export default function TrafficMap({ roads, traffic, selectedRoadId, onSelect }:
   const [searching, setSearching] = useState(false);
   const [searchMessage, setSearchMessage] = useState("");
   const [selectedPlace, setSelectedPlace] = useState("");
+  const [satelliteAvailable, setSatelliteAvailable] = useState(true);
   const basemapRef = useRef(basemap);
   basemapRef.current = basemap;
   const tomtomEnabledRef = useRef(tomtomEnabled);
@@ -57,6 +58,14 @@ export default function TrafficMap({ roads, traffic, selectedRoadId, onSelect }:
     return [{ type: "Feature", geometry: { type: "LineString", coordinates: coords }, properties: { road_id: road.road_id, road_name: road.road_name, speed: observation?.average_speed ?? null, vehicles: observation?.vehicle_count ?? null, tone: congestion(observation?.average_speed), selected: road.road_id === selectedRoadId } }];
   }), [roads, traffic, selectedRoadId]);
   featuresRef.current = features;
+  const mapRoadGeometry = useMemo(() => {
+    const featuresForMap = roads.flatMap((road) => {
+      const coords = coordinates(road.geometry, road);
+      if (coords.length < 2) return [];
+      return [{ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: coords }, properties: { road_id: road.road_id, road_name: road.road_name } }];
+    });
+    return { type: "FeatureCollection" as const, features: featuresForMap };
+  }, [roads]);
 
   useEffect(() => {
     if (!container.current || map.current) return;
@@ -76,13 +85,14 @@ export default function TrafficMap({ roads, traffic, selectedRoadId, onSelect }:
       instance.addLayer({ id: "osm-streets", type: "raster", source: "osm-streets", layout: { visibility: basemapRef.current === "streets" ? "visible" : "none" } });
       instance.addLayer({ id: "tomtom-satellite", type: "raster", source: "tomtom-satellite", layout: { visibility: basemapRef.current === "satellite" ? "visible" : "none" } });
       instance.addLayer({ id: "tomtom-hybrid", type: "raster", source: "tomtom-hybrid", layout: { visibility: basemapRef.current === "satellite" ? "visible" : "none" }, paint: { "raster-opacity": 0.9 } });
-      instance.addSource("roads", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      (instance.getSource("roads") as GeoJSONSource).setData({ type: "FeatureCollection", features: featuresRef.current });
+      instance.addSource("roads", { type: "geojson", data: mapRoadGeometry });
+      instance.addSource("conditions", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       instance.addLayer({ id: "road-casing", type: "line", source: "roads", paint: { "line-color": "#ffffff", "line-width": ["case", ["get", "selected"], 6, 3], "line-opacity": .96 } });
-      instance.addLayer({ id: "roads-line", type: "line", source: "roads", paint: { "line-color": ["match", ["get", "tone"], "red", "#c62828", "amber", "#d99116", "green", "#27935b", "#657789"], "line-width": ["case", ["get", "selected"], 3, 1.5], "line-opacity": .94 } });
+      instance.addLayer({ id: "roads-line", type: "line", source: "roads", paint: { "line-color": "#758391", "line-width": ["case", ["get", "selected"], 2.2, 1.2], "line-opacity": .84 } });
+      instance.addLayer({ id: "conditions-line", type: "line", source: "conditions", paint: { "line-color": ["match", ["get", "tone"], "red", "#e24b66", "amber", "#df9a28", "green", "#15a98e", "#83909b"], "line-width": ["case", ["get", "selected"], 4, 2.4], "line-opacity": .97 } });
       instance.addSource("tomtom-flow", { type: "raster", tiles: [`${apiBase}/api/traffic/tiles/flow/{z}/{x}/{y}`], tileSize: 256, minzoom: 6, maxzoom: 16, attribution: "© <a href=\"https://www.tomtom.com\">TomTom</a>" });
       instance.addLayer({ id: "tomtom-flow", type: "raster", source: "tomtom-flow", layout: { visibility: tomtomEnabledRef.current ? "visible" : "none" }, paint: { "raster-opacity": 0.9, "raster-fade-duration": 150 } });
-      instance.on("click", "roads-line", (event) => {
+      instance.on("click", "conditions-line", (event) => {
         const feature = event.features?.[0];
         const id = feature?.properties?.road_id as string | undefined;
         if (id) selectRef.current(id);
@@ -97,12 +107,13 @@ export default function TrafficMap({ roads, traffic, selectedRoadId, onSelect }:
           new Popup({ closeButton: false, offset: 10 }).setLngLat(event.lngLat).setDOMContent(content).addTo(instance);
         }
       });
-      instance.on("mouseenter", "roads-line", () => { instance.getCanvas().style.cursor = "pointer"; });
-      instance.on("mouseleave", "roads-line", () => { instance.getCanvas().style.cursor = ""; });
+      instance.on("mouseenter", "conditions-line", () => { instance.getCanvas().style.cursor = "pointer"; });
+      instance.on("mouseleave", "conditions-line", () => { instance.getCanvas().style.cursor = ""; });
     });
     instance.on("error", (event) => {
       const sourceId = (event as typeof event & { sourceId?: string }).sourceId;
       if (sourceId === "tomtom-satellite" || sourceId === "tomtom-hybrid") {
+        setSatelliteAvailable(false);
         setSearchMessage("Satellite tiles are unavailable for this TomTom key. Streets view is still available.");
       }
     });
@@ -110,9 +121,14 @@ export default function TrafficMap({ roads, traffic, selectedRoadId, onSelect }:
   }, []);
 
   useEffect(() => {
-    const source = map.current?.getSource("roads") as GeoJSONSource | undefined;
+    const source = map.current?.getSource("conditions") as GeoJSONSource | undefined;
     if (source) source.setData({ type: "FeatureCollection", features });
   }, [features]);
+
+  useEffect(() => {
+    const source = map.current?.getSource("roads") as GeoJSONSource | undefined;
+    if (source) source.setData(mapRoadGeometry);
+  }, [mapRoadGeometry]);
 
   useEffect(() => {
     if (!roads.length || !map.current) return;
@@ -182,7 +198,7 @@ export default function TrafficMap({ roads, traffic, selectedRoadId, onSelect }:
     <div className="map-tools">
       <form className="map-search" onSubmit={searchPlace}><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Find a Salem road or place" aria-label="Find a place in Salem"/><button type="submit" disabled={searching}>{searching ? "…" : "Search"}</button></form>
       {searchResults.length > 0 && <div className="map-search-results">{searchResults.map((place) => <button key={`${place.lat}-${place.lon}`} onClick={() => selectPlace(place)}>{place.display_name}</button>)}</div>}
-      <div className="map-tool-row"><div className="map-type-toggle" aria-label="Map style"><button type="button" className={basemap === "streets" ? "selected" : ""} onClick={() => setBasemap("streets")}>Street map</button><button type="button" className={basemap === "satellite" ? "selected" : ""} onClick={() => setBasemap("satellite")}>Satellite</button></div><button type="button" className="map-action" onClick={fitRoadNetwork}>Fit Salem roads</button></div>
+      <div className="map-tool-row"><div className="map-type-toggle" aria-label="Map style"><button type="button" className={basemap === "streets" ? "selected" : ""} onClick={() => setBasemap("streets")}>Street map</button><button type="button" className={basemap === "satellite" ? "selected" : ""} disabled={!satelliteAvailable} onClick={() => setBasemap("satellite")}>Satellite</button></div><button type="button" className="map-action" onClick={fitRoadNetwork}>Fit Salem roads</button></div>
       <button className={`tomtom-toggle${tomtomEnabled ? " active" : ""}`} onClick={() => setTomtomEnabled((enabled) => !enabled)} aria-pressed={tomtomEnabled}>{tomtomEnabled ? "TomTom live traffic: on" : "TomTom live traffic: off"}</button>
       {(selectedPlace || searchMessage) && <p className="map-search-message">{searchMessage || `Map centered on ${selectedPlace}`}</p>}
     </div>

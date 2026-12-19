@@ -38,6 +38,7 @@ func main() {
 	if err := cache.Ping(ctx).Err(); err != nil {
 		log.Fatalf("Redis is not ready: %v", err)
 	}
+	sharedTrafficTileCache = cache
 	secret := envOr("JWT_SECRET", "local_dev_secret_change_me")
 	if len(secret) < 32 {
 		log.Fatal("JWT_SECRET must contain at least 32 characters")

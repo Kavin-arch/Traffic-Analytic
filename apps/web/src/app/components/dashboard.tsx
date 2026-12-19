@@ -8,6 +8,7 @@ import { useDashboardStore } from "../store";
 
 const TrafficMap = dynamic(() => import("./traffic-map"), { ssr: false, loading: () => <div className="map-loading">Loading road network…</div> });
 const SpeedChart = dynamic(() => import("./speed-chart"), { ssr: false, loading: () => <div className="chart-empty">Loading chart…</div> });
+const NeonPointer = dynamic(() => import("./neon-pointer"), { ssr: false });
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
 type Envelope<T> = { items: T[]; count: number };
@@ -53,7 +54,7 @@ export default function Dashboard() {
       setClock(new Date(current).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }));
     };
     updateClock();
-    const timer = setInterval(updateClock, 5_000);
+    const timer = setInterval(updateClock, 15_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -104,6 +105,7 @@ export default function Dashboard() {
   const gatewayDown = roads.isError && traffic.isError;
 
   return <main className="dashboard-shell">
+    <NeonPointer/>
     <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">↗</span><span><b>FLOWSTATE</b><small>TRAFFIC OPERATIONS</small></span></a><div className="topbar-right"><span className="region-pill"><i className="pin-dot"/> Salem, Tamil Nadu</span><span className="connection"><i className={`status-dot ${stream === "connected" ? "online" : ""}`}/>{stream === "connected" ? "SOCKET CONNECTED" : "SOCKET RETRY"}</span><time>{clock} IST</time></div></header>
     <div className="dashboard-content" id="top">
       <div className="page-heading"><div><p className="eyebrow">SALEM, TAMIL NADU / NETWORK OVERVIEW</p><h1>Traffic operations</h1><p className="subheading">Road conditions, event freshness, alerts, and model outlook.</p></div><div className="page-status"><span className={`data-status ${dataIsFresh ? "fresh" : "stale"}`}><i/>{dataIsFresh ? "SIMULATOR LIVE" : "NO FRESH EVENTS"}</span><span className="updated">Last event {timeAgo(latest, hydrated)}<button onClick={() => void queryClient.invalidateQueries()} aria-label="Refresh dashboard data">↻</button></span></div></div>
@@ -115,7 +117,7 @@ export default function Dashboard() {
         <Metric label="SLOW SEGMENTS" value={dataIsFresh ? String(congested) : "—"} foot="Fresh road samples below 25 km/h" icon="⌁" loading={loading}/>
         <Metric label="OPEN ALERT RECORDS" value={alerts.isLoading ? "—" : String(alerts.data?.count ?? 0)} foot={alerts.isError ? "Alert feed unavailable" : "Changes when alerts are opened or resolved"} icon="!" loading={alerts.isLoading}/>
       </section>
-      <section className="main-grid">
+          <section className="main-grid">
         <article className="panel map-panel"><div className="panel-heading"><div><div className="title-line"><h2>Salem road network</h2><span className={`live-tag ${dataIsFresh ? "live" : ""}`}><i/>{dataIsFresh ? "SIMULATOR LIVE" : "WAITING FOR EVENTS"}</span></div><p>Search places, switch street or satellite views, and fit the complete road network.</p></div><div className="map-legend"><span><i className="legend-green"/> ≥40 km/h</span><span><i className="legend-amber"/> 25–39</span><span><i className="legend-red"/> &lt;25</span></div></div>
           <div className="map-wrap"><TrafficMap roads={roadItems} traffic={trafficByRoad} selectedRoadId={selectedRoad?.road_id} onSelect={setSelectedRoadId}/><div className="map-credit">Roads © OpenStreetMap contributors · Satellite imagery © Vantor · TomTom traffic optional</div></div>
           <div className="map-summary"><span>{roadItems.length.toLocaleString()} roads loaded</span><span>{freshTrafficItems.length} with fresh SUMO samples</span><span className="source-note">Map style does not change metric source</span></div>
@@ -138,6 +140,6 @@ export default function Dashboard() {
 }
 
 function Metric({ label, value, unit, foot, icon, loading }: { label: string; value: string; unit?: string; foot: string; icon: string; loading: boolean }) {
-  return <motion.article className="panel metric-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3 }}><div className="metric-top"><span>{label}</span><i>{icon}</i></div><div className="metric-value">{loading && value === "—" ? <span className="skeleton-value"/> : value}<small>{unit}</small></div><p>{foot}</p></motion.article>;
+  return <motion.article className="panel metric-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .18 }}><div className="metric-top"><span>{label}</span><i>{icon}</i></div><div className="metric-value">{loading && value === "—" ? <span className="skeleton-value"/> : value}<small>{unit}</small></div><p>{foot}</p></motion.article>;
 }
 function EmptyState({ message }: { message: string }) { return <div className="empty-state"><span>◌</span><p>{message}</p></div>; }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
 // The tile proxy keeps the TomTom credential out of browser requests. A short
@@ -30,6 +32,8 @@ type cachedTrafficTile struct {
 }
 
 const tomtomMonthlyRequestLimit = 18000 // Keep a buffer below TomTom's 200K free tile allowance.
+
+var sharedTrafficTileCache *redis.Client
 
 func (a *App) tomtomMapTile(c *gin.Context) {
 	key := strings.TrimSpace(envOr("TOMTOM_API_KEY", ""))
@@ -202,6 +206,11 @@ func (a *App) tomtomFlowTile(c *gin.Context) {
 }
 
 func getTrafficTile(id string) ([]byte, bool) {
+	if sharedTrafficTileCache != nil {
+		if cached, err := sharedTrafficTileCache.Get(context.Background(), "traffic:tile:"+id).Bytes(); err == nil {
+		return cached, true
+		}
+	}
 	tomtomTiles.Lock()
 	defer tomtomTiles.Unlock()
 	tile, ok := tomtomTiles.items[id]
@@ -213,6 +222,9 @@ func getTrafficTile(id string) ([]byte, bool) {
 }
 
 func setTrafficTile(id string, image []byte) {
+	if sharedTrafficTileCache != nil {
+		_ = sharedTrafficTileCache.Set(context.Background(), "traffic:tile:"+id, image, 10*time.Minute).Err()
+	}
 	tomtomTiles.Lock()
 	defer tomtomTiles.Unlock()
 	now := time.Now()
