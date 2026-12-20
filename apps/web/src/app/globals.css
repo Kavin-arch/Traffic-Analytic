@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800&family=Rajdhani:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -155,6 +157,47 @@ body { background:radial-gradient(ellipse at 50% -25%,#d8f4f5 0,#f2f9fa 55%); co
 .empty-state { color:#6c858d; }.empty-state span { color:#0ba7ad; }.alert-count { background:#fff0f3; color:#af3e55; }.alert-row { border-color:#e6f0f2; }.alert-symbol.red { background:#fff0f3; color:#af3e55; }.alert-symbol.amber { background:#fff6e5; color:#885b12; }.alert-symbol.green { background:#e6f7f1; color:#08785e; }.alert-row b { color:#2c5059; }.alert-row p { color:#5d7880; }.alert-row small { color:#708990; }
 .footer { color:#66818a; }.footer span:first-child { color:#2b5862; }.footer i { background:#0aa6a9; }
 .error-banner { border-color:#f1cc9b; background:#fff8ed; color:#875416; }.error-banner code { color:#73430d; }
-.neon-pointer { position:fixed; z-index:9999; top:0; left:0; width:23px; height:23px; border:1px solid rgba(5,163,183,.65); border-radius:50%; background:radial-gradient(circle,rgba(4,191,207,.18),rgba(4,191,207,.035) 65%,transparent 70%); box-shadow:0 0 16px rgba(8,185,212,.25); pointer-events:none; opacity:0; transition:opacity .15s ease; will-change:transform; }.neon-pointer.visible { opacity:1; }
-@media(hover:hover) and (pointer:fine) { .dashboard-shell, .dashboard-shell button, .dashboard-shell a { cursor:none; } }
+.neon-pointer { position:fixed; z-index:9999; top:0; left:0; width:27px; height:27px; border:1px solid rgba(0,177,195,.78); border-radius:50%; background:radial-gradient(circle,rgba(20,199,210,.13),rgba(20,199,210,.025) 68%,transparent 72%); box-shadow:0 0 16px rgba(8,185,212,.2),inset 0 0 8px rgba(8,185,212,.12); pointer-events:none; opacity:0; transition:opacity .12s ease; will-change:transform; }.neon-pointer::before { position:absolute; inset:-5px; border:1px solid rgba(8,185,212,.22); border-radius:50%; content:""; }.neon-pointer::after { position:absolute; top:50%; left:50%; width:4px; height:4px; border-radius:50%; background:#068e9e; box-shadow:0 0 7px #08b9d4; content:""; transform:translate(-50%,-50%); }.neon-pointer span { position:absolute; top:50%; left:50%; width:1px; height:35px; background:linear-gradient(transparent,#0aa6b5 25%,#0aa6b5 75%,transparent); opacity:.55; transform:translate(-50%,-50%); }.neon-pointer.visible { opacity:1; }.neon-pointer.map-native { opacity:0; }
+@media(hover:hover) and (pointer:fine) { .dashboard-shell, .dashboard-shell button, .dashboard-shell a, .dashboard-shell input, .dashboard-shell select { cursor:none; } }
 @media(hover:none),(prefers-reduced-motion:reduce) { .neon-pointer { display:none; } .dashboard-shell, .dashboard-shell button, .dashboard-shell a { cursor:auto; } *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; } }
+
+/* City game HUD: restrained grid, luminous telemetry, and display type. */
+:root { --hud-cyan:#06aeca; --hud-teal:#078d8b; --hud-mint:#13a987; --hud-ink:#12343d; font-family:'Rajdhani','Manrope',ui-sans-serif,system-ui,sans-serif; }
+body { background-color:#f3fbfc; background-image:radial-gradient(ellipse at 50% -20%,rgba(18,205,216,.12),transparent 52%),linear-gradient(rgba(13,155,174,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(13,155,174,.035) 1px,transparent 1px); background-size:auto,36px 36px,36px 36px; }
+.topbar { position:relative; height:72px; border-bottom-color:#bfe8ec; box-shadow:0 5px 22px rgba(17,106,120,.09); }
+.topbar::after { position:absolute; right:0; bottom:-1px; left:0; height:2px; background:linear-gradient(90deg,transparent 3%,#14bfd0 30%,#12aa93 70%,transparent 97%); content:""; opacity:.78; }
+.brand-mark { border-radius:8px 3px 8px 3px; background:linear-gradient(145deg,#12c5d7,#078e91); box-shadow:0 0 0 4px rgba(8,185,212,.08),0 4px 14px rgba(8,144,158,.24); }
+.brand b { font:700 12px 'Orbitron','Rajdhani',sans-serif; letter-spacing:.1em; }
+.brand small { color:#087f83; font-weight:600; }
+h1,h2,.metric-value,.data-status,.live-tag,.metric-top,.map-legend,.map-summary,.road-id,.model-mark,.chart-unit,.footer,.source-badge { font-family:'Orbitron','Rajdhani',sans-serif; }
+h1 { color:#103d47; font-size:clamp(25px,2.2vw,32px); letter-spacing:-.055em; text-shadow:0 2px 0 rgba(255,255,255,.8); }
+.eyebrow { color:#087f83; font-weight:700; letter-spacing:.18em; }
+.dashboard-content { position:relative; }
+.page-heading { position:relative; }
+.page-heading::before { width:3px; height:44px; flex:none; order:-1; border-radius:3px; background:linear-gradient(#05bcd0,#11aa93); box-shadow:0 0 14px rgba(8,185,212,.3); content:""; }
+.page-heading > div:first-child { margin-right:auto; }
+.data-status.fresh { box-shadow:0 0 18px rgba(18,169,135,.11); }
+.data-status.fresh i { animation:hud-pulse 1.9s ease-in-out infinite; }
+@keyframes hud-pulse { 50% { box-shadow:0 0 0 5px rgba(19,169,135,.12),0 0 11px rgba(19,169,135,.45); } }
+.panel { position:relative; border-color:#c8e5e9; box-shadow:0 5px 18px rgba(18,81,94,.065); transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease; }
+.panel:hover { border-color:#9bd6dd; box-shadow:0 8px 22px rgba(18,120,132,.10); }
+.metric-card { overflow:hidden; background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(239,251,252,.97)); }
+.metric-card::after { position:absolute; top:0; right:0; width:38px; height:32px; border-top:1px solid rgba(6,174,202,.4); border-right:1px solid rgba(6,174,202,.4); border-radius:0 9px 0 0; content:""; }
+.metric-top { color:#087c89; font-size:8px; letter-spacing:.075em; }
+.metric-top i { border-color:#aee4e9; color:#078f9e; background:linear-gradient(145deg,#e9fbfc,#fff); box-shadow:0 0 12px rgba(8,185,212,.08); }
+.metric-value { color:#123e48; text-shadow:0 0 16px rgba(8,185,212,.08); }
+.panel-heading h2,.section-title h2 { font-family:'Orbitron','Rajdhani',sans-serif; font-size:12px; letter-spacing:-.04em; }
+.live-tag { border-color:#aee2e5; background:linear-gradient(110deg,#effcfc,#e7f8f4); color:#087f83; }
+.live-tag.live i { box-shadow:0 0 8px #12ad9a; }
+.map-wrap { background-color:#e8f5f7; background-image:linear-gradient(rgba(18,153,171,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(18,153,171,.055) 1px,transparent 1px); background-size:32px 32px; }
+.traffic-map { cursor:grab; }
+.traffic-map:active { cursor:grabbing; }
+.map-tools { border-left:2px solid rgba(6,174,202,.72); padding-left:7px; }
+.map-search,.map-type-toggle,.map-action,.tomtom-toggle { box-shadow:0 4px 14px rgba(14,93,108,.14); }
+.map-type-toggle button.selected,.tomtom-toggle.active { box-shadow:0 0 13px rgba(8,185,212,.22); }
+.source-control { color:#087f83; font-family:'Orbitron','Rajdhani',sans-serif; }
+.source-control select { font-family:'Rajdhani',sans-serif; font-size:12px; font-weight:600; }
+.road-type,.condition-chip,.alert-count,.model-mark { font-family:'Orbitron','Rajdhani',sans-serif; }
+.footer { color:#52777e; }
+@media(hover:hover) and (pointer:fine) { .traffic-map { cursor:grab; } }
+@media(hover:none),(prefers-reduced-motion:reduce) { .panel { transition:none; }.panel:hover { transform:none; } }

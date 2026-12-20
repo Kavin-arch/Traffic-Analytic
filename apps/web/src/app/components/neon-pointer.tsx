@@ -17,6 +17,9 @@ export default function NeonPointer() {
     const move = (event: PointerEvent) => {
       x = event.clientX;
       y = event.clientY;
+      const target = event.target;
+      const usingMapCursor = target instanceof Element && Boolean(target.closest(".traffic-map"));
+      node.classList.toggle("map-native", usingMapCursor);
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         node.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -36,5 +39,5 @@ export default function NeonPointer() {
     };
   }, []);
 
-  return <div ref={pointer} className="neon-pointer" aria-hidden="true"/>;
+  return <div ref={pointer} className="neon-pointer" aria-hidden="true"><span/></div>;
 }
