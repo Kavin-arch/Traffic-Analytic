@@ -26,6 +26,14 @@ The dashboard also has an optional **TomTom flow** map overlay. Set `TOMTOM_API_
 
 `load-history` accepts CSV and Parquet. Required source columns are timestamp, road ID, latitude, longitude, vehicle count, and average speed; common aliases are recognized. Naive timestamps are interpreted as UTC. Speed defaults to km/h; use `--speed-unit mph` for miles per hour. Invalid rows are written to `historical-quarantine.jsonl` with a reason; accepted records are appended to the raw-event outbox.
 
+Use `archive-history` to export persisted traffic events or one-minute aggregates to MinIO/S3 as compressed Parquet, one object per UTC day and table:
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator archive-history --start 2026-12-01 --end 2026-12-07
+```
+
+Set `S3_ENDPOINT_URL`, `MINIO_BUCKET`, `MINIO_ROOT_USER`, and `MINIO_ROOT_PASSWORD` for the target store. The local Compose defaults archive to `traffic-archives`. Object keys are deterministic, so rerunning a date replaces that day's object. The command reads in bounded batches, uploads only non-empty dates, limits each invocation to 367 calendar days, and never deletes PostgreSQL data. For production S3, use a dedicated least-privilege writer identity instead of MinIO root credentials.
+
 ## Region and data controls
 
 Set `REGION_NAME`, `REGION_CITY`, `REGION_LATITUDE`, `REGION_LONGITUDE`, and `OSM_BBOX` in the root `.env`. Bounding boxes use `south,west,north,east` decimal degrees and are limited to 0.25° per side. The default Salem box is centered near `11.6643, 78.1460`.

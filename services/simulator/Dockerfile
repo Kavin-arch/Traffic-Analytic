@@ -10,7 +10,7 @@ ENV SUMO_HOME=/usr/share/sumo \
 WORKDIR /app
 COPY pyproject.toml ./
 COPY simulator ./simulator
-RUN pip3 install --no-cache-dir 'psycopg[binary]>=3.2,<4' 'pandas>=2.2,<3' 'pyarrow>=17,<24' && \
+RUN pip3 install --no-cache-dir 'psycopg[binary]>=3.2,<4' 'pandas>=2.2,<3' 'pyarrow>=17,<24' 'boto3>=1.35,<2' && \
     useradd --create-home --uid 10001 simulator && \
     mkdir -p /data/osm /data/sumo /data/outbox && \
     chown -R simulator:simulator /app /data

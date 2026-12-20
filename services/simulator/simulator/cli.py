@@ -47,6 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
     for column in ("event-id", "road-id", "latitude", "longitude", "vehicle-count", "average-speed", "timestamp"):
         history.add_argument(f"--{column}-column", help=f"source column name for {column}")
     history.add_argument("--quarantine", type=Path)
+
+    archive = commands.add_parser("archive-history", help="export TimescaleDB history to partitioned Parquet objects in S3/MinIO")
+    archive.add_argument("--start", type=date.fromisoformat, required=True, help="first UTC calendar day to archive")
+    archive.add_argument("--end", type=date.fromisoformat, required=True, help="last UTC calendar day to archive")
+    archive.add_argument("--table", choices=("all", "traffic_events", "traffic_aggregates"), default="all")
     return parser
 
 
@@ -120,6 +125,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 settings, args.input, speed_unit=args.speed_unit, columns=columns, quarantine_path=args.quarantine
             )
             logging.info("Historical load complete: accepted=%d rejected=%d", accepted, rejected)
+            return 0
+        if args.command == "archive-history":
+            from simulator.archive import archive_history
+
+            rows, objects = archive_history(settings, args.start, args.end, args.table)
+            logging.info("History archive complete: rows=%d parquet_objects=%d", rows, objects)
             return 0
     except (OSError, RuntimeError, ValueError) as exc:
         logging.error("%s", exc)

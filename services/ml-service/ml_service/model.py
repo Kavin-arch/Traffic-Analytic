@@ -39,16 +39,23 @@ def train_model() -> dict[str, Any]:
         raise ValueError("No traffic aggregates found. Run the Phase 2 simulator and Phase 3 streaming first.")
     frame["road_id"] = frame["road_id"].astype(str)
     supervised = _supervised_rows(frame)
-    if len(supervised) < 20:
-        raise ValueError(f"Need at least 20 consecutive road aggregate pairs to train; found {len(supervised)}. Generate more simulator data and republish it.")
+    if len(supervised) < 50:
+        raise ValueError(f"Need at least 50 consecutive road aggregate pairs for a 40/10 chronological train/holdout split; found {len(supervised)}. Generate more data before training.")
     vocabulary = {road_id: index for index, road_id in enumerate(sorted(frame["road_id"].unique()))}
     features = build_features(supervised, vocabulary)
     y_speed = supervised["target_speed"].astype(float).to_numpy()
     y_count = supervised["target_count"].astype(float).to_numpy()
     times = pd.to_datetime(supervised["target_time"], utc=True)
-    split_at = max(1, min(len(supervised) - 1, int(len(supervised) * 0.8)))
-    chronological = np.argsort(times.to_numpy())
-    train_indices, test_indices = chronological[:split_at], chronological[split_at:]
+    target_times = times.astype("int64").to_numpy()
+    unique_times = np.sort(np.unique(target_times))
+    if len(unique_times) < 2:
+        raise ValueError("Need multiple distinct target timestamps for chronological evaluation")
+    split_at = max(1, min(len(unique_times) - 1, int(len(unique_times) * 0.8)))
+    cutoff = unique_times[split_at]
+    train_indices = np.flatnonzero(target_times < cutoff)
+    test_indices = np.flatnonzero(target_times >= cutoff)
+    if len(train_indices) < 40 or len(test_indices) < 10:
+        raise ValueError("Need at least 40 training pairs and 10 holdout pairs after splitting by target timestamp; collect more distinct time periods.")
     speed_model = XGBRegressor(
         n_estimators=180, max_depth=4, learning_rate=0.05, subsample=0.9,
         colsample_bytree=0.9, objective="reg:squarederror", n_jobs=2, random_state=42,
@@ -61,6 +68,12 @@ def train_model() -> dict[str, Any]:
     count_model.fit(features.iloc[train_indices], y_count[train_indices])
     speed_pred = np.maximum(0, speed_model.predict(features.iloc[test_indices]))
     count_pred = np.maximum(0, count_model.predict(features.iloc[test_indices]))
+    baseline_speed = supervised["average_speed"].astype(float).to_numpy()[test_indices]
+    baseline_count = supervised["total_vehicle_count"].astype(float).to_numpy()[test_indices]
+    speed_mae = float(mean_absolute_error(y_speed[test_indices], speed_pred))
+    count_mae = float(mean_absolute_error(y_count[test_indices], count_pred))
+    baseline_speed_mae = float(mean_absolute_error(y_speed[test_indices], baseline_speed))
+    baseline_count_mae = float(mean_absolute_error(y_count[test_indices], baseline_count))
     version = datetime.now(timezone.utc).strftime("xgb-%Y%m%dT%H%M%SZ")
     metadata = {
         "model_version": version,
@@ -70,11 +83,20 @@ def train_model() -> dict[str, Any]:
         "features": FEATURE_COLUMNS,
         "road_vocabulary": vocabulary,
         "horizon": "next road aggregate beginning within 90 seconds of the current window end",
+        "evaluation_method": "last 20 percent of distinct target timestamps, with equal timestamps kept together; compared with carrying forward the current aggregate",
         "metrics": {
-            "speed_mae_kmh": float(mean_absolute_error(y_speed[test_indices], speed_pred)),
+            "speed_mae_kmh": speed_mae,
             "speed_rmse_kmh": float(np.sqrt(mean_squared_error(y_speed[test_indices], speed_pred))),
-            "vehicle_count_mae": float(mean_absolute_error(y_count[test_indices], count_pred)),
+            "vehicle_count_mae": count_mae,
             "vehicle_count_rmse": float(np.sqrt(mean_squared_error(y_count[test_indices], count_pred))),
+        },
+        "persistence_baseline": {
+            "speed_mae_kmh": baseline_speed_mae,
+            "vehicle_count_mae": baseline_count_mae,
+        },
+        "mae_improvement_over_baseline": {
+            "speed_percent": (baseline_speed_mae - speed_mae) / baseline_speed_mae * 100 if baseline_speed_mae > 0 else None,
+            "vehicle_count_percent": (baseline_count_mae - count_mae) / baseline_count_mae * 100 if baseline_count_mae > 0 else None,
         },
     }
     settings.model_dir.mkdir(parents=True, exist_ok=True)

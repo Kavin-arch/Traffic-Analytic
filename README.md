@@ -37,6 +37,7 @@ docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run 
 docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator simulate
 docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator weather-current
 docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator weather-history --start 2026-12-01 --end 2026-12-07
+docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator archive-history --start 2026-12-01 --end 2026-12-07
 ```
 
 Place historical CSV or Parquet files under `data/imports/` and load them with `docker compose --env-file .env -f infra/docker-compose.yml --profile phase2 run --rm simulator load-history /imports/traffic.csv`. The persistent simulator outbox is in the `simulator-data` Docker volume at `/data/outbox/traffic.raw.jsonl`. Adjust the region and bounded OSM box in `.env`. OSM provides road geometry and metadata, not live traffic speeds. SUMO samples and mock weather are labeled as such. See [the simulator guide](services/simulator/README.md) for details and attribution.
@@ -70,7 +71,7 @@ The Go API now exposes roads, latest/history traffic, alerts, and predictions; J
 
 ## Phase 6 web dashboard
 
-The Next.js dashboard reads road geometry, latest traffic, open alerts, predictions, and per-road history from the Go gateway. It renders an interactive MapLibre road map, live KPI cards, a selected-road speed chart (Apache ECharts), prediction and alert panels, and a responsive dark operations layout. The dashboard refreshes from REST endpoints and invalidates cached traffic and alert data when gateway WebSocket events arrive. It falls back to timed polling if the stream is unavailable. All displayed traffic values come from stored event/prediction responses; the map labels simulator-generated observations and shows no fabricated live values.
+The Next.js dashboard reads road geometry, latest traffic, open alerts, predictions, and per-road history from the Go gateway. It renders an interactive MapLibre road map, fresh-event KPI cards, a selected-road speed chart (Apache ECharts), prediction and alert panels, and a responsive operations layout. The dashboard refreshes from REST endpoints and invalidates cached traffic and alert data when gateway WebSocket events arrive. It falls back to timed polling if the stream is unavailable. Event-source filtering keeps multiple ingestion feeds separate, and freshness labels describe stored events rather than assuming simulator events are live provider observations.
 
 Rebuild and start it after pulling changes:
 
