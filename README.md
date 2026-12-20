@@ -1,6 +1,6 @@
 # Real-Time Traffic Analytics
 
-Phase 6 implementation of a modular traffic analytics platform. The stack provides TimescaleDB, Redis, MinIO, a Go/Gin API, and a Next.js live operations dashboard. Optional services provide OSM/SUMO simulation, Kafka/Spark streaming, and XGBoost/FastAPI congestion prediction.
+An end-to-end, locally deployable traffic analytics platform. The stack provides TimescaleDB, Redis, MinIO, a Go/Gin API, and a Next.js operations dashboard. Optional profiles provide OSM/SUMO simulation, Kafka/Spark streaming, XGBoost/FastAPI congestion prediction, and Prometheus/Grafana observability.
 
 ## Start locally
 
@@ -101,3 +101,17 @@ This local profile proves continuous event ingestion and UI freshness. Real-worl
 ## API integration
 
 The web app connects to the Go gateway only. Its primary reads are `GET /api/roads`, `/api/traffic/latest`, `/api/traffic/history`, `/api/alerts`, and `/api/predictions`; the gateway health endpoint is `GET /api/health`.
+
+## Phase 8 observability and release workflow
+
+The API exposes Prometheus metrics at `/metrics`: request totals and latency histograms grouped by bounded route templates, plus Go heap and goroutine gauges. Start the optional monitoring profile with the API:
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml --profile observability up -d api-gateway prometheus grafana
+```
+
+Prometheus is available at <http://localhost:9090>; Grafana is at <http://localhost:3001>. Grafana provisions a Prometheus source and a starter traffic operations dashboard automatically. Change `GRAFANA_ADMIN_PASSWORD` before sharing a host. Prometheus retains 15 days of local metrics in a named volume. This monitoring profile currently scrapes the API gateway; it does not claim Kafka, Spark, database, host, or ML service metrics.
+
+The GitHub Actions workflow builds the frontend and API, checks Python source syntax, and validates the Compose file on pushes and pull requests. Local Docker Compose remains the supported full-stack runtime. With Docker unavailable, the frontend can still run with `cd apps/web; npm ci; npm run dev`, but the dashboard needs a reachable API gateway and its PostgreSQL/Redis dependencies.
+
+Before a public deployment, configure strong credentials and HTTPS, restrict database/Redis/Kafka ports to private networks, configure CORS for the exact frontend origin, set the TomTom key as a deployment secret, and provision persistent managed storage. The included Compose topology is for local development and single-host demonstrations, not a highly available production deployment. A public cloud deployment still requires a target account, secrets, and infrastructure decisions; this repository does not silently publish services.

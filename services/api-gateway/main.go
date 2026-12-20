@@ -19,6 +19,7 @@ type App struct {
 	jwtSecret  []byte
 	mlURL      string
 	streamHub  *Hub
+	metrics    *requestMetrics
 }
 
 func main() {
@@ -43,7 +44,7 @@ func main() {
 	if len(secret) < 32 {
 		log.Fatal("JWT_SECRET must contain at least 32 characters")
 	}
-	app := &App{db: db, cache: cache, jwtSecret: []byte(secret), mlURL: strings.TrimRight(envOr("ML_SERVICE_URL", "http://ml-service:8000"), "/"), streamHub: NewHub()}
+	app := &App{db: db, cache: cache, jwtSecret: []byte(secret), mlURL: strings.TrimRight(envOr("ML_SERVICE_URL", "http://ml-service:8000"), "/"), streamHub: NewHub(), metrics: newRequestMetrics()}
 	if err := app.bootstrapAdmin(ctx); err != nil {
 		log.Fatalf("bootstrap admin: %v", err)
 	}
@@ -52,7 +53,8 @@ func main() {
 	}
 
 	router := gin.New()
-	router.Use(gin.Logger(), gin.Recovery(), corsMiddleware())
+	router.Use(gin.Logger(), gin.Recovery(), corsMiddleware(), app.metrics.middleware())
+	router.GET("/metrics", app.metricsHandler)
 	router.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "service": "api-gateway"})
 	})
