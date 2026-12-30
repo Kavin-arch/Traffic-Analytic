@@ -43,7 +43,8 @@ export default function Dashboard() {
   const [clock, setClock] = useState("--:--");
   const [now, setNow] = useState(0);
   const roads = useQuery({ queryKey: ["roads"], queryFn: () => get<Envelope<Road>>("/api/roads?limit=5000"), refetchInterval: 60_000 });
-  const traffic = useQuery({ queryKey: ["traffic"], queryFn: () => get<Envelope<Traffic>>("/api/traffic/latest?limit=500"), refetchInterval: 15_000 });
+  const sources = useQuery({ queryKey: ["traffic-sources"], queryFn: () => get<Envelope<string>>("/api/traffic/sources"), refetchInterval: 15_000 });
+  const traffic = useQuery({ queryKey: ["traffic", sourceFilter], queryFn: () => get<Envelope<Traffic>>(`/api/traffic/latest?limit=500${sourceFilter === "all" ? "" : `&source=${encodeURIComponent(sourceFilter)}`}`), refetchInterval: 15_000 });
   const alerts = useQuery({ queryKey: ["alerts"], queryFn: () => get<Envelope<Alert>>("/api/alerts?status=open&limit=10"), refetchInterval: 20_000 });
   const predictions = useQuery({ queryKey: ["predictions"], queryFn: () => get<Envelope<Prediction>>("/api/predictions?limit=10"), refetchInterval: 30_000 });
 
@@ -90,8 +91,8 @@ export default function Dashboard() {
     const age = now - stamp;
     return Number.isFinite(stamp) && now > 0 && age >= -30_000 && age <= FRESH_EVENT_SECONDS * 1000;
   });
-  const availableSources = [...new Set(freshTrafficItems.map((item) => item.source || "unknown"))].sort();
-  const visibleTrafficItems = sourceFilter === "all" ? freshTrafficItems : freshTrafficItems.filter((item) => (item.source || "unknown") === sourceFilter);
+  const availableSources = sources.data?.items ?? [];
+  const visibleTrafficItems = freshTrafficItems;
   const alertItems = alerts.data?.items ?? [];
   const predictionItems = predictions.data?.items ?? [];
   const selectedRoad = roadItems.find((road) => road.road_id === selectedRoadId) ?? roadItems[0];
@@ -103,7 +104,7 @@ export default function Dashboard() {
   const latest = trafficItems.reduce<string | undefined>((value, item) => !value || item.timestamp > value ? item.timestamp : value, undefined);
   const dataIsFresh = visibleTrafficItems.length > 0;
   const dataSource = sourceFilter === "all" ? (availableSources.length > 1 ? `ALL SOURCES (${availableSources.length})` : availableSources[0]?.toUpperCase() ?? "NO FRESH SOURCE") : sourceFilter.toUpperCase();
-  const history = useQuery({ queryKey: ["history", selectedRoad?.road_id], enabled: !!selectedRoad?.road_id, queryFn: () => get<Envelope<Traffic>>(`/api/traffic/history?road_id=${encodeURIComponent(selectedRoad!.road_id)}&limit=60`), refetchInterval: 30_000 });
+  const history = useQuery({ queryKey: ["history", selectedRoad?.road_id, sourceFilter], enabled: !!selectedRoad?.road_id, queryFn: () => get<Envelope<Traffic>>(`/api/traffic/history?road_id=${encodeURIComponent(selectedRoad!.road_id)}&limit=60${sourceFilter === "all" ? "" : `&source=${encodeURIComponent(sourceFilter)}`}`), refetchInterval: 30_000 });
   const loading = roads.isLoading || traffic.isLoading;
   const gatewayDown = roads.isError && traffic.isError;
 
@@ -113,7 +114,7 @@ export default function Dashboard() {
     <div className="dashboard-content" id="top">
       <div className="page-heading"><div><p className="eyebrow">SALEM, TAMIL NADU / NETWORK OVERVIEW</p><h1>Traffic operations</h1><p className="subheading">Road conditions, event freshness, alerts, and model outlook.</p></div><div className="page-status"><span className={`data-status ${dataIsFresh ? "fresh" : "stale"}`}><i/>{dataIsFresh ? "FRESH EVENTS" : "NO FRESH EVENTS"}</span><span className="updated">Last event {timeAgo(latest, hydrated)}<button onClick={() => void queryClient.invalidateQueries()} aria-label="Refresh dashboard data">↻</button></span></div></div>
       {gatewayDown && <div className="error-banner">Can’t reach the API gateway at <code>{API}</code>. Start the gateway and check that this address is reachable from your browser.</div>}
-      <div className="data-note"><span className="note-mark">i</span><p><b>How to read this dashboard:</b> speed and congestion metrics use events received in the last 90 seconds. Choose a source to avoid mixing feeds. Vehicle counts are summed per road and are not a unique-car total. Alerts and forecasts update through their own stored feeds.</p><label className="source-control">EVENT SOURCE<select aria-label="Filter dashboard by event source" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}><option value="all">All sources</option>{availableSources.map((source) => <option key={source} value={source}>{source}</option>)}</select></label><span className="source-badge">SOURCE · {dataSource}</span></div>
+      <div className="data-note"><span className="note-mark">i</span><p><b>How to read this dashboard:</b> the source filter applies to fresh speed/vehicle metrics, map colors, and the selected-road history chart. Alerts and predictions remain systemwide. Vehicle counts are per-road sums, not unique-car totals.</p><label className="source-control">EVENT SOURCE<select aria-label="Filter dashboard by event source" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}><option value="all">All sources</option>{availableSources.map((source) => <option key={source} value={source}>{source}</option>)}</select></label><span className="source-badge">SOURCE · {dataSource}</span></div>
       <section className="metrics-grid" aria-label="Network metrics">
         <Metric label="NETWORK AVG. SPEED" value={averageSpeed == null ? "—" : `${number(averageSpeed, 1)}`} unit={averageSpeed == null ? "" : "km/h"} foot={dataIsFresh ? `${visibleTrafficItems.length} roads · samples ≤90 sec old` : "Waiting for fresh traffic samples"} icon="↗" loading={loading}/>
         <Metric label="VEHICLES ON SEGMENTS" value={vehicleTotal == null ? "—" : number(vehicleTotal)} foot={dataIsFresh ? "Sum of per-road counts · not unique cars" : "Waiting for fresh observations"} icon="◉" loading={loading}/>

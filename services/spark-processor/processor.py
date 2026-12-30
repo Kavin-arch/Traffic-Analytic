@@ -146,6 +146,7 @@ def main() -> None:
     brokers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
     checkpoints = os.getenv("SPARK_CHECKPOINT_DIR", "/checkpoints")
     connector = os.getenv("SPARK_KAFKA_CONNECTOR", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6")
+    max_offsets = max(1, int(os.getenv("SPARK_MAX_OFFSETS_PER_TRIGGER", "10000")))
     spark = (SparkSession.builder.appName("traffic-congestion-stream")
              .config("spark.jars.packages", connector)
              .config("spark.sql.shuffle.partitions", "3")
@@ -154,7 +155,7 @@ def main() -> None:
     spark.sparkContext.setLogLevel("WARN")
     raw = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", brokers)
            .option("subscribe", "traffic.raw").option("startingOffsets", "earliest")
-           .option("failOnDataLoss", "false").load())
+           .option("failOnDataLoss", "false").option("maxOffsetsPerTrigger", max_offsets).load())
     parsed = raw.select(F.from_json(F.col("value").cast("string"), EVENT_SCHEMA).alias("event")).select("event.*")
     valid = _valid_events(parsed)
     valid_query = (valid.writeStream.outputMode("append").foreachBatch(_validated_batch)
@@ -167,7 +168,7 @@ def main() -> None:
                        F.sum("vehicle_count").cast("long").alias("total_vehicle_count")))
     aggregate_query = (aggregates.writeStream.outputMode("append").foreachBatch(_aggregate_batch)
                        .option("checkpointLocation", f"{checkpoints}/aggregates").start())
-    LOG.info("Spark streaming online: Kafka %s, source topic traffic.raw", brokers)
+    LOG.info("Spark streaming online: Kafka %s, source topic traffic.raw, max offsets per trigger %d", brokers, max_offsets)
     spark.streams.awaitAnyTermination()
 
 

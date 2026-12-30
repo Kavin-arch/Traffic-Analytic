@@ -71,7 +71,12 @@ func (a *App) listRoads(c *gin.Context) {
 
 func (a *App) latestTraffic(c *gin.Context) {
 	roadID := c.Query("road_id")
-	cacheKey := "traffic:latest:" + roadID + ":" + strconv.Itoa(queryLimit(c))
+	source := strings.TrimSpace(c.Query("source"))
+	if len(source) > 120 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "source must be at most 120 characters"})
+		return
+	}
+	cacheKey := "traffic:latest:" + roadID + ":" + source + ":" + strconv.Itoa(queryLimit(c))
 	if cached, err := a.cache.Get(c.Request.Context(), cacheKey).Bytes(); err == nil {
 		c.Data(http.StatusOK, "application/json", cached)
 		return
@@ -81,7 +86,8 @@ func (a *App) latestTraffic(c *gin.Context) {
 	rows, err := a.db.Query(ctx, `SELECT DISTINCT ON (e.road_id) e.event_id,e.road_id,r.road_name,
 		e.timestamp,e.latitude,e.longitude,e.vehicle_count,e.average_speed,e.traffic_density,e.source
 		FROM traffic_events e JOIN road_segments r ON r.road_id=e.road_id
-		WHERE ($1='' OR e.road_id=$1) ORDER BY e.road_id,e.timestamp DESC LIMIT $2`, roadID, queryLimit(c))
+		WHERE ($1='' OR e.road_id=$1) AND ($2='' OR e.source=$2)
+		ORDER BY e.road_id,e.timestamp DESC LIMIT $3`, roadID, source, queryLimit(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load latest traffic"})
 		return
@@ -102,15 +108,50 @@ func (a *App) latestTraffic(c *gin.Context) {
 			"timestamp": stamp, "latitude": lat, "longitude": lon, "vehicle_count": count,
 			"average_speed": speed, "traffic_density": density, "source": source})
 	}
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read latest traffic"})
+		return
+	}
 	response, _ := json.Marshal(gin.H{"items": items, "count": len(items)})
 	_ = a.cache.Set(ctx, cacheKey, response, 2*time.Second).Err()
 	c.Data(http.StatusOK, "application/json", response)
+}
+
+func (a *App) trafficSources(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	rows, err := a.db.Query(ctx, `SELECT DISTINCT source FROM traffic_events
+		WHERE timestamp >= now() - INTERVAL '90 seconds' ORDER BY source`)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load active traffic sources"})
+		return
+	}
+	defer rows.Close()
+	sources := make([]string, 0)
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read active traffic sources"})
+			return
+		}
+		sources = append(sources, source)
+	}
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read active traffic sources"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": sources, "count": len(sources)})
 }
 
 func (a *App) trafficHistory(c *gin.Context) {
 	roadID := strings.TrimSpace(c.Query("road_id"))
 	if roadID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "road_id is required"})
+		return
+	}
+	source := strings.TrimSpace(c.Query("source"))
+	if len(source) > 120 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "source must be at most 120 characters"})
 		return
 	}
 	from, err := parseOptionalTime(c.Query("from"))
@@ -132,8 +173,8 @@ func (a *App) trafficHistory(c *gin.Context) {
 	rows, err := a.db.Query(ctx, `SELECT event_id,road_id,timestamp,latitude,longitude,vehicle_count,
 		average_speed,traffic_density,source FROM traffic_events
 		WHERE road_id=$1 AND ($2::timestamptz IS NULL OR timestamp >= $2)
-		AND ($3::timestamptz IS NULL OR timestamp <= $3) ORDER BY timestamp DESC LIMIT $4`,
-		roadID, from, to, queryLimit(c))
+		AND ($3::timestamptz IS NULL OR timestamp <= $3) AND ($4='' OR source=$4)
+		ORDER BY timestamp DESC LIMIT $5`, roadID, from, to, source, queryLimit(c))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid time range or database query failed"})
 		return
@@ -153,6 +194,10 @@ func (a *App) trafficHistory(c *gin.Context) {
 		items = append(items, gin.H{"event_id": eventID, "road_id": id, "timestamp": stamp,
 			"latitude": lat, "longitude": lon, "vehicle_count": count, "average_speed": speed,
 			"traffic_density": density, "source": source})
+	}
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read traffic history"})
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items, "count": len(items)})
 }

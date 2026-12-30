@@ -62,6 +62,7 @@ func main() {
 	router.POST("/api/auth/token", app.login)
 	router.GET("/api/roads", app.listRoads)
 	router.GET("/api/locations/search", app.searchLocation)
+	router.GET("/api/traffic/sources", app.trafficSources)
 	router.GET("/api/traffic/latest", app.latestTraffic)
 	router.GET("/api/traffic/history", app.trafficHistory)
 	router.GET("/api/traffic/tiles/flow/:z/:x/:y", app.tomtomFlowTile)

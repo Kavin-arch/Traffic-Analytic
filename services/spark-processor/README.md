@@ -33,3 +33,5 @@ Accepted events and aggregates are written to `traffic_events` and `traffic_aggr
 Spark checkpoint files persist in the `spark-checkpoints` volume. Keep that volume when restarting the stream. Resetting it causes Spark to consume Kafka offsets from the beginning; database primary keys prevent duplicate rows for stored event/aggregate IDs, although Kafka topic records can be replayed.
 
 The bundled Kafka broker is a single-node development configuration with replication factor 1 and plaintext listeners. Do not expose it to untrusted networks or use it as a production HA deployment.
+
+Spark caps each Kafka micro-batch at `SPARK_MAX_OFFSETS_PER_TRIGGER` records (default 10,000) to keep driver-side batch collection bounded. Lower the value on memory-constrained machines; raising it increases per-batch memory use.

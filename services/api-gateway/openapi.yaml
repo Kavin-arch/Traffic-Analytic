@@ -57,12 +57,19 @@ paths:
   /api/traffic/latest:
     get:
       operationId: getLatestTraffic
-      summary: Get the latest traffic observation per road
+      summary: Get the latest traffic observation per road, optionally for one source
       parameters:
         - { name: road_id, in: query, schema: { type: string } }
+        - { name: source, in: query, schema: { type: string, maxLength: 120 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
       responses:
         '200': { description: Latest road-level observations }
+  /api/traffic/sources:
+    get:
+      operationId: getActiveTrafficSources
+      summary: List event sources with observations in the last 90 seconds
+      responses:
+        '200': { description: Active traffic event sources }
   /api/traffic/history:
     get:
       operationId: getTrafficHistory
@@ -71,6 +78,7 @@ paths:
         - { name: road_id, in: query, required: true, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: source, in: query, schema: { type: string, maxLength: 120 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
       responses:
         '200': { description: Historical traffic events }

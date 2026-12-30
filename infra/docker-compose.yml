@@ -14,6 +14,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/migrations/0001_initial_schema.sql:/docker-entrypoint-initdb.d/0001_initial_schema.sql:ro
       - ./postgres/migrations/0002_weather_source.sql:/docker-entrypoint-initdb.d/0002_weather_source.sql:ro
+      - ./postgres/migrations/0003_traffic_source_index.sql:/docker-entrypoint-initdb.d/0003_traffic_source_index.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -216,6 +217,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traffic_dev_only}
       SPARK_CHECKPOINT_DIR: /checkpoints
       SPARK_KAFKA_CONNECTOR: org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6
+      SPARK_MAX_OFFSETS_PER_TRIGGER: ${SPARK_MAX_OFFSETS_PER_TRIGGER:-10000}
     volumes:
       - spark-checkpoints:/checkpoints
       - simulator-data:/data

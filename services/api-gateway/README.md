@@ -12,6 +12,8 @@ Compose can bootstrap a local admin on startup using `API_BOOTSTRAP_ADMIN_USERNA
 - `GET /api/roads?city=...&limit=100` — road metadata and GeoJSON.
 - `GET /api/locations/search?q=...` — one user-requested place search, bounded to the configured region and rate-limited/cached through Redis.
 - `GET /api/traffic/latest?road_id=...` — latest observation per road, cached briefly in Redis.
+- `GET /api/traffic/sources` — distinct event sources observed in the last 90 seconds.
+- `GET /api/traffic/latest?source=...` and `GET /api/traffic/history?road_id=...&source=...` — filter observations by source.
 - `GET /api/traffic/tiles/flow/{z}/{x}/{y}` — server-side TomTom live speed-flow tile proxy.
 - `GET /api/map/tiles/{satellite|hybrid}/{z}/{x}/{y}` — server-side TomTom satellite imagery and road-label tiles.
 - `GET /api/traffic/history?road_id=...&from=...&to=...` — event history; timestamps use RFC3339.

@@ -14,6 +14,7 @@ The database migrations run automatically on the first database initialization. 
 ```sh
 docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -U traffic -d traffic < infra/postgres/migrations/0001_initial_schema.sql
 docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -U traffic -d traffic < infra/postgres/migrations/0002_weather_source.sql
+docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -U traffic -d traffic < infra/postgres/migrations/0003_traffic_source_index.sql
 ```
 
 The default credentials in `.env.example` are for local development only. Never use them in a deployed environment. Database data, Redis data, and MinIO objects persist in named Docker volumes.
@@ -101,7 +102,7 @@ This local profile proves continuous event ingestion and UI freshness. Real-worl
 
 ## API integration
 
-The web app connects to the Go gateway only. Its primary reads are `GET /api/roads`, `/api/traffic/latest`, `/api/traffic/history`, `/api/alerts`, and `/api/predictions`; the gateway health endpoint is `GET /api/health`.
+The web app connects to the Go gateway only. Its primary reads are `GET /api/roads`, `/api/traffic/sources`, `/api/traffic/latest`, `/api/traffic/history`, `/api/alerts`, and `/api/predictions`; latest and history traffic can be filtered by source. The gateway health endpoint is `GET /api/health`.
 
 ## Phase 8 observability and release workflow
 
