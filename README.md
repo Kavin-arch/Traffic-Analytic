@@ -12,9 +12,9 @@ An end-to-end, locally deployable traffic analytics platform. The stack provides
 The database migrations run automatically on the first database initialization. To apply them manually to an existing database, run:
 
 ```sh
-docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -U traffic -d traffic < infra/postgres/migrations/0001_initial_schema.sql
-docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -U traffic -d traffic < infra/postgres/migrations/0002_weather_source.sql
-docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -U traffic -d traffic < infra/postgres/migrations/0003_traffic_source_index.sql
+Get-Content -Raw infra/postgres/migrations/0001_initial_schema.sql | docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U traffic -d traffic
+Get-Content -Raw infra/postgres/migrations/0002_weather_source.sql | docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U traffic -d traffic
+Get-Content -Raw infra/postgres/migrations/0003_traffic_source_index.sql | docker compose --env-file .env -f infra/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U traffic -d traffic
 ```
 
 The default credentials in `.env.example` are for local development only. Never use them in a deployed environment. Database data, Redis data, and MinIO objects persist in named Docker volumes.
